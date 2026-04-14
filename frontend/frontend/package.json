@@ -11,12 +11,15 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
+    "d3-geo": "^3.1.1",
     "framer-motion": "^11.11.0",
     "lucide-react": "^0.460.0",
     "papaparse": "^5.4.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "recharts": "^2.12.7"
+    "react-simple-maps": "^3.0.0",
+    "recharts": "^2.12.7",
+    "topojson-client": "^3.1.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
