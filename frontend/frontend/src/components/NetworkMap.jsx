@@ -2,14 +2,15 @@ import { useState, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Building2, Warehouse, ChevronRight, X,
-  AlertTriangle, CheckCircle, TrendingUp, ZoomIn, ZoomOut, RotateCcw, Calendar
+  AlertTriangle, CheckCircle, TrendingUp, ZoomIn, ZoomOut, RotateCcw, Calendar, Package, MapPin
 } from 'lucide-react'
 import {
   ComposableMap,
   Geographies,
   Geography,
   Marker,
-  Line
+  Line,
+  ZoomableGroup
 } from 'react-simple-maps'
 import clsx from 'clsx'
 
@@ -25,6 +26,13 @@ const SITES = [
   { id: 'DC5', type: 'DC',      label: 'Northeast DC',      city: 'Jersey City',  lat: 40.7178, lng: -74.0431 },
 ]
 
+// Factory → connected DC IDs
+const FACTORY_DCS = {
+  F1: ['DC1', 'DC2', 'DC3', 'DC4', 'DC5'],
+}
+
+const DC_SITES = SITES.filter(s => s.type === 'DC')
+
 function getStatus(endInv, safetyStock, maxStock) {
   if (endInv < safetyStock) return 'shortage'
   if (endInv > maxStock)    return 'excess'
@@ -37,7 +45,130 @@ const STATUS_META = {
   excess:   { label: 'Excess',   color: '#3B82F6', light: 'rgba(59,130,246,0.15)',  icon: TrendingUp,    glow: 'rgba(59,130,246,0.4)', cls: 'text-blue-400'    },
 }
 
-function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose }) {
+function SkuDropdown({ skuList, selectedSku, onSelectSku }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const label = selectedSku === 'all' ? 'All SKUs' : selectedSku
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex items-center justify-between bg-slate-900/60 border border-slate-700/50 hover:border-blue-500/50 px-3 py-1.5 rounded-lg transition-all"
+      >
+        <div className="flex items-center gap-2">
+          <Package className="w-3 h-3 text-blue-400" />
+          <span className="text-[10px] font-bold text-white tracking-tight truncate max-w-[160px]">{label}</span>
+        </div>
+        <ChevronRight className={clsx("w-3 h-3 text-slate-600 transition-transform flex-shrink-0", isOpen && "rotate-90")} />
+      </button>
+
+      <AnimatePresence>
+        {isOpen && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="absolute left-0 right-0 top-full mt-2 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-[200px] overflow-y-auto custom-scrollbar"
+            >
+              {/* All SKUs option */}
+              <button
+                onClick={() => { onSelectSku('all'); setIsOpen(false) }}
+                className={clsx(
+                  "w-full flex items-center gap-2 px-4 py-2.5 text-[10px] font-bold hover:bg-blue-600/10 transition-colors border-b border-white/5",
+                  selectedSku === 'all' ? "text-blue-400 bg-blue-600/5" : "text-slate-400/80"
+                )}
+              >
+                <Package className="w-3 h-3 opacity-60" />
+                <span>All SKUs</span>
+                <span className="ml-auto text-[9px] font-mono opacity-40">{skuList.length} total</span>
+              </button>
+              {skuList.map((sku) => (
+                <button
+                  key={sku}
+                  onClick={() => { onSelectSku(sku); setIsOpen(false) }}
+                  className={clsx(
+                    "w-full flex items-center gap-2 px-4 py-2.5 text-[10px] font-bold hover:bg-blue-600/10 transition-colors border-b border-white/5",
+                    selectedSku === sku ? "text-blue-400 bg-blue-600/5" : "text-slate-400/80"
+                  )}
+                >
+                  <div className={clsx("w-1.5 h-1.5 rounded-full flex-shrink-0", selectedSku === sku ? "bg-blue-400" : "bg-slate-600")} />
+                  <span className="truncate">{sku}</span>
+                </button>
+              ))}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function DCDropdown({ dcList, selectedDC, onSelectDC }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const selected = dcList.find(d => d.id === selectedDC)
+  const label = selectedDC === 'all' ? 'All DCs' : (selected ? `${selected.id} – ${selected.city}` : 'All DCs')
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex items-center justify-between bg-slate-900/60 border border-amber-700/40 hover:border-amber-500/60 px-3 py-1.5 rounded-lg transition-all"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <MapPin className="w-3 h-3 text-amber-400 flex-shrink-0" />
+          <span className="text-[10px] font-bold text-white tracking-tight truncate">{label}</span>
+        </div>
+        <ChevronRight className={clsx("w-3 h-3 text-slate-600 transition-transform flex-shrink-0", isOpen && "rotate-90")} />
+      </button>
+
+      <AnimatePresence>
+        {isOpen && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="absolute left-0 right-0 top-full mt-2 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-[200px] overflow-y-auto custom-scrollbar"
+            >
+              {/* All DCs option */}
+              <button
+                onClick={() => { onSelectDC('all'); setIsOpen(false) }}
+                className={clsx(
+                  "w-full flex items-center gap-2 px-4 py-2.5 text-[10px] font-bold hover:bg-amber-600/10 transition-colors border-b border-white/5",
+                  selectedDC === 'all' ? "text-amber-400 bg-amber-600/5" : "text-slate-400/80"
+                )}
+              >
+                <MapPin className="w-3 h-3 opacity-60" />
+                <span>All DCs</span>
+                <span className="ml-auto text-[9px] font-mono opacity-40">{dcList.length} total</span>
+              </button>
+              {dcList.map((dc) => (
+                <button
+                  key={dc.id}
+                  onClick={() => { onSelectDC(dc.id); setIsOpen(false) }}
+                  className={clsx(
+                    "w-full flex items-center gap-2 px-4 py-2.5 text-[10px] font-bold hover:bg-amber-600/10 transition-colors border-b border-white/5",
+                    selectedDC === dc.id ? "text-amber-400 bg-amber-600/5" : "text-slate-400/80"
+                  )}
+                >
+                  <div className={clsx("w-1.5 h-1.5 rounded-full flex-shrink-0", selectedDC === dc.id ? "bg-amber-400" : "bg-slate-600")} />
+                  <span className="font-black">{dc.id}</span>
+                  <span className="text-slate-500 truncate">{dc.city}</span>
+                </button>
+              ))}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose, skuList, selectedSku, onSelectSku, selectedDC, onSelectDC }) {
+  const isFactory = node.type === 'Factory'
   const [isOpen, setIsOpen] = useState(false)
   const dateStr = activeWeek?.weekDate || `Week ${activeWeek?.weekIndex}`
 
@@ -45,13 +176,13 @@ function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose }) {
     <div className="bg-slate-800/40 rounded-lg border border-white/5 p-2 space-y-1.5 shadow-xl">
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center border border-blue-500/20">
-            <Warehouse className="w-4 h-4 text-blue-400" />
+          <div className={clsx("w-8 h-8 rounded-lg flex items-center justify-center border", isFactory ? "bg-amber-500/10 border-amber-500/20" : "bg-blue-500/10 border-blue-500/20")}>
+            {isFactory ? <Building2 className="w-4 h-4 text-amber-400" /> : <Warehouse className="w-4 h-4 text-blue-400" />}
           </div>
           <div>
             <h3 className="text-[12px] font-black text-white tracking-tight leading-none">{node.label || node.city}</h3>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="px-1.5 py-0.5 rounded-md bg-purple-500/20 text-purple-400 text-[7px] font-black uppercase tracking-widest border border-purple-500/30">
+              <span className={clsx("px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase tracking-widest border", isFactory ? "bg-amber-500/20 text-amber-400 border-amber-500/30" : "bg-purple-500/20 text-purple-400 border-purple-500/30")}>
                 {node.type}
               </span>
               <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tighter">{node.id}</span>
@@ -60,54 +191,70 @@ function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose }) {
         </div>
       </div>
 
-      <div className="relative">
-        <button 
-          onClick={() => setIsOpen(!isOpen)}
-          className="w-full flex items-center justify-between bg-slate-900/60 border border-slate-700/50 hover:border-slate-500 px-3 py-1.5 rounded-lg transition-all"
-        >
-          <div className="flex items-center gap-2">
-            <Calendar className="w-3 h-3 text-slate-400" />
-            <span className="text-[10px] font-bold text-white tracking-tight">{dateStr}</span>
-          </div>
-          <ChevronRight className={clsx("w-3 h-3 text-slate-600 transition-transform", isOpen && "rotate-90")} />
-        </button>
+      {/* DC Dropdown — only for Factory */}
+      {isFactory && (
+        <DCDropdown dcList={DC_SITES} selectedDC={selectedDC} onSelectDC={onSelectDC} />
+      )}
 
-        <AnimatePresence>
-          {isOpen && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="absolute left-0 right-0 top-full mt-2 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-[200px] overflow-y-auto custom-scrollbar"
-              >
-                {allWeeks.map((wk) => (
-                  <button
-                    key={wk.weekIndex}
-                    onClick={() => { onSelectWeek(wk.weekIndex); setIsOpen(false) }}
-                    className={clsx(
-                      "w-full flex items-center justify-between px-4 py-2.5 text-[10px] font-bold hover:bg-blue-600/10 transition-colors border-b border-white/5",
-                      wk.weekIndex === activeWeek?.weekIndex ? "text-blue-400 bg-blue-600/5" : "text-slate-400/80"
-                    )}
-                  >
-                    <span>{wk.weekDate}</span>
-                    <span className="text-[9px] font-mono opacity-60">Week {wk.weekIndex}</span>
-                  </button>
-                ))}
-              </motion.div>
-            </>
-          )}
-        </AnimatePresence>
+      {/* SKU + Week Dropdowns — side by side */}
+      <div className="flex gap-1.5">
+        {/* SKU Dropdown */}
+        <div className="flex-1 min-w-0">
+          <SkuDropdown skuList={skuList} selectedSku={selectedSku} onSelectSku={onSelectSku} />
+        </div>
+
+        {/* Week Dropdown */}
+        <div className="flex-1 min-w-0 relative">
+          <button
+            onClick={() => setIsOpen(!isOpen)}
+            className="w-full flex items-center justify-between bg-slate-900/60 border border-slate-700/50 hover:border-slate-500 px-3 py-1.5 rounded-lg transition-all"
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Calendar className="w-3 h-3 text-slate-400 flex-shrink-0" />
+              <span className="text-[10px] font-bold text-white tracking-tight truncate">{dateStr}</span>
+            </div>
+            <ChevronRight className={clsx("w-3 h-3 text-slate-600 transition-transform flex-shrink-0", isOpen && "rotate-90")} />
+          </button>
+
+          <AnimatePresence>
+            {isOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  className="absolute left-0 right-0 top-full mt-2 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-[200px] overflow-y-auto custom-scrollbar"
+                >
+                  {allWeeks.map((wk) => (
+                    <button
+                      key={wk.weekIndex}
+                      onClick={() => { onSelectWeek(wk.weekIndex); setIsOpen(false) }}
+                      className={clsx(
+                        "w-full flex items-center justify-between px-4 py-2.5 text-[10px] font-bold hover:bg-blue-600/10 transition-colors border-b border-white/5",
+                        wk.weekIndex === activeWeek?.weekIndex ? "text-blue-400 bg-blue-600/5" : "text-slate-400/80"
+                      )}
+                    >
+                      <span>{wk.weekDate}</span>
+                      <span className="text-[9px] font-mono opacity-60">Week {wk.weekIndex}</span>
+                    </button>
+                  ))}
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </div>
   )
 }
 
-function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, onSelectWeek }) {
+function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, onSelectWeek, skuList, selectedSku, onSelectSku, selectedDC, onSelectDC }) {
   const wk = weekData.find(w => w.weekIndex === activeWeekIndex) || weekData[0]
   const activeWeek = allWeeks.find(w => w.weekIndex === activeWeekIndex)
   const meta = wk ? STATUS_META[wk.status] : STATUS_META.healthy
+
+
 
   return (
     <div className="flex flex-col h-full bg-[#0f172a] p-2.5 space-y-2 overflow-hidden">
@@ -116,8 +263,14 @@ function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, on
         activeWeek={activeWeek} 
         allWeeks={allWeeks} 
         onSelectWeek={onSelectWeek} 
-        onClose={onClose} 
+        onClose={onClose}
+        skuList={skuList}
+        selectedSku={selectedSku}
+        onSelectSku={onSelectSku}
+        selectedDC={selectedDC}
+        onSelectDC={onSelectDC}
       />
+
 
       {wk && (
         <>
@@ -144,13 +297,6 @@ function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, on
 
           {/* Flow Summary Card */}
           <div className="bg-slate-800/40 rounded-xl border border-white/5 overflow-hidden shadow-xl">
-             {/* Status Header Bar */}
-             <div className="px-3 py-1.5 flex items-center gap-2" style={{ background: meta.light, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-               <meta.icon className="w-3 h-3" style={{ color: meta.color }} />
-               <h4 className="text-[10px] font-black uppercase tracking-widest" style={{ color: meta.color }}>
-                 {meta.label}
-               </h4>
-             </div>
 
              <div className="p-2.5 space-y-1.5">
                {[
@@ -200,7 +346,14 @@ function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, on
 export default function NetworkMap({ data }) {
   const [selectedNode,    setSelectedNode]    = useState(null)
   const [activeWeekIndex, setActiveWeekIndex] = useState(null)
+  const [center,          setCenter]          = useState([0, 0])
   const [zoom,            setZoom]            = useState(1)
+  const [selectedSku,     setSelectedSku]     = useState('all')
+  const [selectedDC,      setSelectedDC]      = useState('all') // only relevant for Factory nodes
+
+  const handleZoomIn  = () => setZoom(z => Math.min(8, z * 1.5))
+  const handleZoomOut = () => setZoom(z => Math.max(1, z / 1.5))
+  const handleReset   = () => { setZoom(1); setCenter([0, 0]) }
 
   const allWeeks = useMemo(() => {
     if (!data?.length) return []
@@ -216,6 +369,32 @@ export default function NetworkMap({ data }) {
   useEffect(() => {
     if (allWeeks.length && activeWeekIndex === null) setActiveWeekIndex(allWeeks[0].weekIndex)
   }, [allWeeks])
+
+  // Reset SKU + DC selection when node changes
+  useEffect(() => {
+    setSelectedSku('all')
+    setSelectedDC('all')
+  }, [selectedNode])
+
+  // Derive effective site IDs to query:
+  // - DC node  → just that DC
+  // - Factory + All DCs → all connected DCs
+  // - Factory + specific DC → that DC only
+  const effectiveSiteIds = useMemo(() => {
+    if (!selectedNode) return []
+    if (selectedNode.type === 'Factory') {
+      const connected = FACTORY_DCS[selectedNode.id] || []
+      return selectedDC === 'all' ? connected : [selectedDC]
+    }
+    return [selectedNode.id]
+  }, [selectedNode, selectedDC])
+
+  // All SKUs available at the effective sites
+  const skusForNode = useMemo(() => {
+    if (!data?.length || !effectiveSiteIds.length) return []
+    const skus = [...new Set(data.filter(r => effectiveSiteIds.includes(r.Site)).map(r => r.SKU))].filter(Boolean).sort()
+    return skus
+  }, [data, effectiveSiteIds])
 
   const siteStatusForWeek = useMemo(() => {
     if (!data?.length || activeWeekIndex === null) return {}
@@ -240,8 +419,11 @@ export default function NetworkMap({ data }) {
   }, [data, activeWeekIndex])
 
   const siteWeekData = useMemo(() => {
-    if (!data?.length || !selectedNode) return []
-    const relevant = data.filter(r => r.Site === selectedNode.id)
+    if (!data?.length || !effectiveSiteIds.length) return []
+    // Filter by effective sites, and also by selected SKU if not 'all'
+    const relevant = data.filter(r =>
+      effectiveSiteIds.includes(r.Site) && (selectedSku === 'all' || r.SKU === selectedSku)
+    )
     if (!relevant.length) return []
     const weeks = [...new Set(relevant.map(r => r.Week_Index))].sort((a, b) => a - b)
     return weeks.map(weekIdx => {
@@ -281,7 +463,7 @@ export default function NetworkMap({ data }) {
         status:      getStatus(endInv, safetyStock, maxStock),
       }
     })
-  }, [data, selectedNode])
+  }, [data, effectiveSiteIds, selectedSku])
 
   const siteFlows = useMemo(() => {
     if (!data?.length) return {}
@@ -314,30 +496,44 @@ export default function NetworkMap({ data }) {
 
           {/* Title Overlay */}
           <div className="absolute top-6 left-8 z-20 pointer-events-none">
-            <h3 className="text-2xl font-black text-white/90 tracking-tighter uppercase italic flex items-center gap-3">
-              <div className="w-1.5 h-6 bg-blue-500 rounded-full" />
-              USA Map
-            </h3>
+            <div>
+              <h3
+                className="text-lg font-black tracking-tight leading-none"
+                style={{
+                  background: 'linear-gradient(135deg, #ffffff 0%, #93c5fd 60%, #60a5fa 100%)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                  backgroundClip: 'text',
+                  filter: 'drop-shadow(0 0 12px rgba(96,165,250,0.35))',
+                  letterSpacing: '-0.02em',
+                }}
+              >
+                USA Supply Chain Network
+              </h3>
+              <p className="text-[10px] font-semibold text-slate-500 tracking-widest uppercase mt-1">
+                Live Inventory &amp; Flow Intelligence
+              </p>
+            </div>
           </div>
 
           {/* Zoom Controls */}
           <div className="absolute bottom-8 right-8 z-30 flex items-center gap-1.5 bg-slate-900/80 backdrop-blur border border-white/5 p-1.5 rounded-2xl shadow-2xl">
             <button
-              onClick={() => setZoom(z => Math.min(4, z + 0.2))}
+              onClick={handleZoomIn}
               className="w-10 h-10 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-all active:scale-95"
             >
               <ZoomIn className="w-4 h-4" />
             </button>
             <div className="w-px h-6 bg-slate-800 mx-1" />
             <button
-              onClick={() => setZoom(z => Math.max(0.5, z - 0.2))}
+              onClick={handleZoomOut}
               className="w-10 h-10 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-all active:scale-95"
             >
               <ZoomOut className="w-4 h-4" />
             </button>
             <div className="w-px h-6 bg-slate-800 mx-1" />
             <button
-              onClick={() => setZoom(1)}
+              onClick={handleReset}
               className="w-10 h-10 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-all active:scale-95"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -375,9 +571,13 @@ export default function NetworkMap({ data }) {
               projectionConfig={{ scale: 1000 }}
               style={{ width: "100%", height: "100%" }}
             >
-              <motion.g
-                animate={{ scale: zoom, originX: 0.5, originY: 0.5 }}
-                transition={{ type: "spring", stiffness: 150, damping: 20 }}
+              <ZoomableGroup
+                zoom={zoom}
+                center={center}
+                onMoveEnd={({ zoom, center }) => {
+                  setZoom(zoom)
+                  setCenter(center)
+                }}
               >
                 {/* Visual Glow Filters */}
                 <defs>
@@ -473,15 +673,15 @@ export default function NetworkMap({ data }) {
                         />
 
                         {/* Label (Only when zooming in or selected) */}
-                        <g transform={`translate(0, ${isSelected ? 14 : 10})`}>
+                        <g transform={`translate(0, ${isSelected ? 16 : 12})`}>
                            <rect 
-                             x="-25" y="-7" width="50" height="13" rx="4" 
+                             x="-35" y="-8" width="70" height="15" rx="4" 
                              fill="rgba(2, 6, 23, 0.9)" 
                              className={clsx("transition-opacity", isSelected ? "opacity-100" : "opacity-0")}
                            />
                            <text
                              textAnchor="middle"
-                             fontSize="7"
+                             fontSize="10"
                              fontWeight="900"
                              className={clsx("transition-all uppercase tracking-tighter", isSelected ? "opacity-100" : "opacity-0")}
                              fill={isSelected ? "#fff" : nodeColor}
@@ -493,7 +693,7 @@ export default function NetworkMap({ data }) {
                     </Marker>
                   )
                 })}
-              </motion.g>
+              </ZoomableGroup>
             </ComposableMap>
           </div>
         </div>
@@ -503,6 +703,21 @@ export default function NetworkMap({ data }) {
       <div
         className="w-[320px] flex-shrink-0 flex flex-col rounded-3xl overflow-hidden border border-slate-800 shadow-2xl relative bg-slate-900 shadow-black"
       >
+      {/* Status chip — top right corner */}
+      {siteWeekData.length > 0 && (() => {
+        const wk = siteWeekData.find(w => w.weekIndex === activeWeekIndex) || siteWeekData[0]
+        const m = wk ? STATUS_META[wk.status] : STATUS_META.healthy
+        return (
+          <div
+            className="absolute top-3 right-3 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest pointer-events-none"
+            style={{ background: m.light, color: m.color, border: `1px solid ${m.color}30` }}
+          >
+            <m.icon className="w-2.5 h-2.5" />
+            {m.label}
+          </div>
+        )
+      })()}
+
       {/* Content Area */}
       <AnimatePresence mode="wait">
         {selectedNode ? (
@@ -520,6 +735,11 @@ export default function NetworkMap({ data }) {
               onClose={() => setSelectedNode(null)}
               allWeeks={allWeeks}
               onSelectWeek={setActiveWeekIndex}
+              skuList={skusForNode}
+              selectedSku={selectedSku}
+              onSelectSku={setSelectedSku}
+              selectedDC={selectedDC}
+              onSelectDC={setSelectedDC}
             />
           </motion.div>
         ) : (

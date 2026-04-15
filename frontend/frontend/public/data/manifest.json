@@ -1,42 +1,42 @@
 {
-  "generatedAt": "2026-04-14T07:49:31.470Z",
+  "generatedAt": "2026-04-15T08:45:53.063Z",
   "sourceDir": "C:\\Users\\703279956\\OneDrive - Genpact\\Desktop\\SnehaSandapu\\Genpact\\Inventory_Stock-release_branch1\\backend\\generated_data",
   "files": [
     {
       "name": "Alert_Center_Report.csv",
       "url": "/data/Alert_Center_Report.csv",
       "size": 61781,
-      "modifiedAt": "2026-04-14T07:48:43.042Z"
+      "modifiedAt": "2026-04-15T08:44:39.129Z"
     },
     {
       "name": "Alert_Center_Report.xlsx",
       "url": "/data/Alert_Center_Report.xlsx",
       "size": 21588,
-      "modifiedAt": "2026-04-14T07:48:43.029Z"
+      "modifiedAt": "2026-04-15T08:44:39.106Z"
     },
     {
       "name": "final_projection_results__aligned.csv",
       "url": "/data/final_projection_results__aligned.csv",
       "size": 128197,
-      "modifiedAt": "2026-04-14T07:48:41.874Z"
+      "modifiedAt": "2026-04-15T08:44:38.175Z"
     },
     {
       "name": "pivot_visualization.csv",
       "url": "/data/pivot_visualization.csv",
       "size": 88939,
-      "modifiedAt": "2026-04-14T07:48:41.890Z"
+      "modifiedAt": "2026-04-15T08:44:38.191Z"
     },
     {
       "name": "pulse_pivot.xlsx",
       "url": "/data/pulse_pivot.xlsx",
-      "size": 173871,
-      "modifiedAt": "2026-04-14T07:48:42.889Z"
+      "size": 173859,
+      "modifiedAt": "2026-04-15T08:44:38.977Z"
     },
     {
       "name": "synthetic_data.csv",
       "url": "/data/synthetic_data.csv",
       "size": 79089,
-      "modifiedAt": "2026-04-14T07:48:22.630Z"
+      "modifiedAt": "2026-04-15T08:44:16.270Z"
     }
   ],
   "roles": {
