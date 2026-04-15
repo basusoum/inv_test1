@@ -43,7 +43,7 @@ export default function App() {
       {loading ? (
         <div className="min-h-screen flex items-center justify-center">
           <div className="text-center">
-            <h2 className="font-display text-xl font-bold text-slate-900 mb-1 loading-text">BD Pulse</h2>
+            <img src="/BD.png" alt="BD" className="h-14 w-auto mx-auto mb-5 loading-text" />
             <p className="text-[10px] text-slate-500 font-mono uppercase tracking-[0.22em] mb-7 loading-sub">
               Inventory Intelligence
             </p>
@@ -62,7 +62,7 @@ export default function App() {
             <p className="text-slate-600 mb-5 text-sm">{error}</p>
             <div className="bg-slate-50 rounded-xl p-4 text-left border border-slate-200">
               <p className="text-xs text-slate-500 mb-3">Run these commands to set up:</p>
-              <code className="text-xs text-gold font-mono block mb-1.5">cd pulse-dashboard</code>
+              <code className="text-xs text-gold font-mono block mb-1.5">cd inventory-stock</code>
               <code className="text-xs text-gold font-mono block mb-1.5">npm install</code>
               <code className="text-xs text-gold font-mono block mb-1.5">npm run setup</code>
               <code className="text-xs text-gold font-mono block">npm run dev</code>
@@ -82,7 +82,7 @@ export default function App() {
                 animate="animate"
                 exit="exit"
                 transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                className="p-7 flex-1 flex flex-col min-h-0"
+                className="px-7 pb-7 pt-20 flex-1 flex flex-col min-h-0"
               >
                 {activeTab === 'allocation' && <AllocationTable data={pivotData} />}
                 {activeTab === 'alerts'     && <AlertTable data={dcFlatData} />}

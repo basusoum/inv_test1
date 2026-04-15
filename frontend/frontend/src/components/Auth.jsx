@@ -102,7 +102,7 @@ export default function Auth({ onAuthenticated }) {
                     type="email"
                     required
                     className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl bg-white/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/20 focus:border-gold transition-all text-sm text-slate-900 placeholder:text-slate-400"
-                    placeholder="name@bd.com"
+                    placeholder="name@company.com"
                   />
                 </div>
               </div>
