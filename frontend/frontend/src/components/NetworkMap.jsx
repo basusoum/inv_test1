@@ -239,6 +239,15 @@ function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, on
 
   return (
     <div className="flex flex-col h-full bg-[#0f172a] p-2.5 space-y-2 overflow-hidden">
+      <SelectionCard
+        node={node}
+        activeWeek={activeWeek}
+        allWeeks={allWeeks}
+        onSelectWeek={onSelectWeek}
+        onClose={onClose}
+        skuList={skuList}
+        selectedSku={selectedSku}
+        onSelectSku={onSelectSku}
         selectedDC={selectedDC}
         onSelectDC={onSelectDC}
         dcSites={dcSites}

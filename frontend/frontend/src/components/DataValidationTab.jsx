@@ -29,7 +29,7 @@ const KPICard = ({ name, value, onClick, isSelected }) => {
 
   // Rule: Data Consistency should never show N/A if it's consistent
   if (isConsistency && (displayValue === 'N/A' || !displayValue)) {
-    displayValue = '100%';
+    displayValue = '100.00%';
   }
 
   let tooltipContent = null;
@@ -41,7 +41,7 @@ const KPICard = ({ name, value, onClick, isSelected }) => {
         {Object.entries(value.sub_metrics).map(([rule, pct]) => (
           <div key={rule} className="flex justify-between w-full gap-4 text-[9px]">
             <span>{rule}:</span>
-            <span className="font-mono text-blue-300 font-bold">{pct === 'N/A' ? '100%' : pct}</span>
+            <span className="font-mono text-blue-300 font-bold">{pct === 'N/A' ? '100.00%' : pct}</span>
           </div>
         ))}
       </div>
@@ -610,6 +610,7 @@ export default function DataValidationTab({ validationState, setValidationState,
                         <h3 className="text-xl font-bold text-[#0F172A] tracking-tight">Calculation Consistency Drill-down</h3>
                         <p className="text-sm text-slate-500 font-medium">Identifying rows where inventory balance or supply/demand formulas do not add up</p>
                       </div>
+                    </div>
                             {/* Summary Chips (Always Visible) */}
                     <div className="flex flex-wrap gap-2.5 mb-8">
                       {Object.entries(result.kpis['Data Consistency'].sub_metrics || {}).map(([rule, pct]) => (
@@ -765,7 +766,7 @@ export default function DataValidationTab({ validationState, setValidationState,
                       <div className="p-12 text-center bg-emerald-50/20 rounded-3xl border border-emerald-100/50 animate-fade-in flex flex-col items-center">
                         <CheckCircle2 className="w-10 h-10 text-emerald-500 mb-4" />
                         <h4 className="text-xl font-bold text-emerald-900 mb-1">Great News!</h4>
-                        <p className="text-sm text-emerald-700 font-medium">All calculations are 100% consistent across your dataset.</p>
+                        <p className="text-sm text-emerald-700 font-medium">All calculations are 100.00% consistent across your dataset.</p>
                       </div>
                     )}
                   </div>

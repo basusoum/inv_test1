@@ -166,8 +166,8 @@ def calculate_data_consistency(df):
         for k, v in rule_stats.items():
             if v:
                 tp, ts = sum(s.sum() for s in v), sum(s.size for s in v)
-                sub_results[k] = f"{(tp/ts)*100:g}%" if ts > 0 else "N/A"
-        overall = f"{(all_checks_passed.mean() * 100):g}%" if all_checks_passed is not None else "N/A"
+                sub_results[k] = f"{(tp/ts)*100:.2f}%" if ts > 0 else "N/A"
+        overall = f"{(all_checks_passed.mean() * 100):.2f}%" if all_checks_passed is not None else "N/A"
 
     # 2. Long Format or Tabular Format
     else:
@@ -208,25 +208,25 @@ def calculate_data_consistency(df):
             results = []
             if all([s_inv, t_sup, t_dem, e_inv]):
                 p = (check_df[s_inv] + check_df[t_sup] - check_df[t_dem]).round(2) == check_df[e_inv].round(2)
-                sub_results["Inventory Balance"] = f"{p.mean()*100:g}%"
+                sub_results["Inventory Balance"] = f"{p.mean()*100:.2f}%"
                 results.append(p)
             if all([c_prd, p_prd, t_sup]):
                 p = (check_df[c_prd] + check_df[p_prd]).round(2) == check_df[t_sup].round(2)
-                sub_results["Supply (Plan+Confirm)"] = f"{p.mean()*100:g}%"
+                sub_results["Supply (Plan+Confirm)"] = f"{p.mean()*100:.2f}%"
                 results.append(p)
             elif all([c_prd, t_sup]):
                 p = check_df[c_prd].round(2) == check_df[t_sup].round(2)
-                sub_results["Supply (Plan+Confirm)"] = f"{p.mean()*100:g}%"
+                sub_results["Supply (Plan+Confirm)"] = f"{p.mean()*100:.2f}%"
                 results.append(p)
             if all([f_cast, b_ord, t_dem]):
                 p = (check_df[f_cast] + check_df[b_ord]).round(2) == check_df[t_dem].round(2)
-                sub_results["Total Demand"] = f"{p.mean()*100:g}%"
+                sub_results["Total Demand"] = f"{p.mean()*100:.2f}%"
                 results.append(p)
             
             if results:
                 final_pass = results[0]
                 for r in results[1:]: final_pass = final_pass & r
-                overall = f"{final_pass.mean()*100:g}%"
+                overall = f"{final_pass.mean()*100:.2f}%"
                 fail_mask = ~final_pass
                 total_affected = int(fail_mask.sum())
                 if total_affected > 0:
@@ -243,9 +243,9 @@ def calculate_data_consistency(df):
                         })
     # Final cleanup to satisfy user: if no inconsistent rows, and we have a SKU, assume 100%
     if overall == "N/A" and sku_col and not inconsistent_records:
-        overall = "100%"
+        overall = "100.00%"
         for k in sub_results:
-            if sub_results[k] == "N/A": sub_results[k] = "100%"
+            if sub_results[k] == "N/A": sub_results[k] = "100.00%"
 
     return {
         "overall": overall, "sub_metrics": sub_results,
@@ -278,9 +278,9 @@ def calculate_kpis(df):
     
     completeness_data = {"value": "N/A", "missing_details": {}, "total_affected_rows": 0, "missing_rows": []}
     if total_cells > 0:
-        pct_val = f"{(df.notnull().sum().sum() / total_cells) * 100:g}%"
+        pct_val = f"{(df.notnull().sum().sum() / total_cells) * 100:.2f}%"
         null_counts = df.isnull().sum()
-        details = {str(c): {"count": int(v), "pct": f"{(v/len(df))*100:g}%"} for c, v in null_counts.items() if v > 0}
+        details = {str(c): {"count": int(v), "pct": f"{(v/len(df))*100:.2f}%"} for c, v in null_counts.items() if v > 0}
         null_mask = df.isnull()
         affected_rows_mask = null_mask.any(axis=1)
         total_affected = int(affected_rows_mask.sum())
