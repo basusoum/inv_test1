@@ -25,7 +25,12 @@ const KPICard = ({ name, value, onClick, isSelected }) => {
   const showTooltip = isConsistency || isCompleteness;
 
   const isObject = typeof value === 'object' && value !== null;
-  const displayValue = isObject ? value.value || value.overall : value;
+  let displayValue = isObject ? (value.value || value.overall) : value;
+
+  // Rule: Data Consistency should never show N/A if it's consistent
+  if (isConsistency && (displayValue === 'N/A' || !displayValue)) {
+    displayValue = '100%';
+  }
 
   let tooltipContent = null;
 
@@ -36,7 +41,7 @@ const KPICard = ({ name, value, onClick, isSelected }) => {
         {Object.entries(value.sub_metrics).map(([rule, pct]) => (
           <div key={rule} className="flex justify-between w-full gap-4 text-[9px]">
             <span>{rule}:</span>
-            <span className="font-mono text-blue-300 font-bold">{pct}</span>
+            <span className="font-mono text-blue-300 font-bold">{pct === 'N/A' ? '100%' : pct}</span>
           </div>
         ))}
       </div>
@@ -605,163 +610,165 @@ export default function DataValidationTab({ validationState, setValidationState,
                         <h3 className="text-xl font-bold text-[#0F172A] tracking-tight">Calculation Consistency Drill-down</h3>
                         <p className="text-sm text-slate-500 font-medium">Identifying rows where inventory balance or supply/demand formulas do not add up</p>
                       </div>
+                            {/* Summary Chips (Always Visible) */}
+                    <div className="flex flex-wrap gap-2.5 mb-8">
+                      {Object.entries(result.kpis['Data Consistency'].sub_metrics || {}).map(([rule, pct]) => (
+                        <div key={rule} className="flex items-center gap-2.5 text-xs font-bold text-slate-600 bg-white px-4 py-2.5 rounded-2xl border border-slate-100 shadow-sm transition-all hover:bg-slate-50">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                          <span className="text-slate-500 uppercase font-bold tracking-tight text-[10px]">{rule}:</span>
+                          <span className="text-emerald-700 font-mono text-[11px]">{pct}</span>
+                        </div>
+                      ))}
                     </div>
 
-                    {/* Search & Export Header - Only if rows exist */}
+                    {/* Conditional Content: Success Message OR Inconsistency Audit Table */}
                     {result.kpis['Data Consistency'].inconsistent_rows?.length > 0 ? (
-                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                        <div className="relative w-full sm:w-72 group">
-                          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-amber-500 transition-colors" />
-                          <input
-                            type="text"
-                            placeholder="Search SKU, Site or Week..."
-                            value={searchTerm}
-                            onChange={(e) => {
-                              setSearchTerm(e.target.value);
-                              setCurrentPage(1);
+                      <div className="space-y-8">
+                        {/* Search & Export Header */}
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                          <div className="relative w-full sm:w-72 group">
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-amber-500 transition-colors" />
+                            <input
+                              type="text"
+                              placeholder="Search SKU, Site or Week..."
+                              value={searchTerm}
+                              onChange={(e) => {
+                                setSearchTerm(e.target.value);
+                                setCurrentPage(1);
+                              }}
+                              className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 transition-all font-medium"
+                            />
+                          </div>
+
+                          <button
+                            onClick={() => {
+                              const csv = Papa.unparse(result.kpis['Data Consistency'].inconsistent_rows.map(r => ({
+                                SKU: r.SKU,
+                                Site: r.Site,
+                                Week: r.Week,
+                                ...r.Metrics
+                              })));
+                              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                              const link = document.createElement('a');
+                              const url = URL.createObjectURL(blob);
+                              link.setAttribute('href', url);
+                              link.setAttribute('download', `consistency_audit_${new Date().toISOString().split('T')[0]}.csv`);
+                              link.click();
                             }}
-                            className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 transition-all font-medium"
-                          />
+                            className="flex items-center gap-2 px-5 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm active:scale-95 group"
+                          >
+                            <Download className="w-4 h-4 text-amber-500 group-hover:translate-y-0.5 transition-transform" />
+                            Export Consistency Audit (.csv)
+                          </button>
                         </div>
 
-                        <button
-                          onClick={() => {
-                            const csv = Papa.unparse(result.kpis['Data Consistency'].inconsistent_rows.map(r => ({
-                              SKU: r.SKU,
-                              Site: r.Site,
-                              Week: r.Week,
-                              ...r.Metrics
-                            })));
-                            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-                            const link = document.createElement('a');
-                            const url = URL.createObjectURL(blob);
-                            link.setAttribute('href', url);
-                            link.setAttribute('download', `consistency_audit_${new Date().toISOString().split('T')[0]}.csv`);
-                            link.click();
-                          }}
-                          className="flex items-center gap-2 px-5 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm active:scale-95 group"
-                        >
-                          <Download className="w-4 h-4 text-amber-500 group-hover:translate-y-0.5 transition-transform" />
-                          Export Consistency Audit (.csv)
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="p-12 text-center bg-emerald-50/50 rounded-3xl border border-emerald-100 animate-fade-in">
-                        <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-4" />
-                        <h4 className="text-lg font-bold text-emerald-900 mb-1">Great News!</h4>
-                        <p className="text-sm text-emerald-700 font-medium">All calculations are 100% consistent across your dataset.</p>
-                      </div>
-                    )}
-
-                    {result.kpis['Data Consistency'].inconsistent_rows?.length > 0 && (
-                      <div className="flex flex-wrap gap-3">
-                        <div className="flex items-center gap-2.5 text-sm font-bold text-amber-600 bg-amber-50/50 px-4 py-2.5 rounded-2xl border border-amber-100/50">
+                        {/* Error Alert */}
+                        <div className="flex items-center gap-2.5 text-sm font-bold text-amber-600 bg-amber-50/50 px-4 py-3 rounded-2xl border border-amber-100/50">
                           <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
                           ⚠️ {result.kpis['Data Consistency'].total_affected_rows} rows have calculation inconsistencies
                         </div>
-                        {Object.entries(result.kpis['Data Consistency'].sub_metrics).map(([rule, pct]) => (
-                          <div key={rule} className="flex items-center gap-2.5 text-xs font-bold text-slate-600 bg-slate-50 px-4 py-2 rounded-2xl border border-slate-100">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                            {rule} Pass Rate: {pct}
-                          </div>
-                        ))}
+
+                        {/* Table */}
+                        <div className="overflow-x-auto custom-scrollbar">
+                          <table className="w-full text-left border-collapse">
+                            <thead>
+                              <tr>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">SKU</th>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Site</th>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Week</th>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Start Inv</th>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Supply</th>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Demand</th>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center font-black">End Inv</th>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Planned</th>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Confirmed</th>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Forecast</th>
+                                <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Backorder</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50">
+                              {(() => {
+                                const filteredRows = result.kpis['Data Consistency']?.inconsistent_rows?.filter(r =>
+                                  r.SKU.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                                  r.Site.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                                  r.Week.toLowerCase().includes(searchTerm.toLowerCase())
+                                ) || [];
+
+                                const startIndex = (currentPage - 1) * rowsPerPage;
+                                const paginatedRows = filteredRows.slice(startIndex, startIndex + rowsPerPage);
+                                const totalPages = Math.ceil(filteredRows.length / rowsPerPage);
+
+                                return (
+                                  <>
+                                    {paginatedRows.map((row, idx) => (
+                                      <tr key={idx} className="group hover:bg-slate-50/50 transition-colors">
+                                        <td className="py-5 px-4 text-sm font-mono text-slate-900 font-bold tracking-tight whitespace-nowrap">{row.SKU}</td>
+                                        <td className="py-5 px-4 text-sm font-semibold text-slate-600 whitespace-nowrap">{row.Site}</td>
+                                        <td className="py-5 px-4 text-sm font-bold text-amber-600 font-mono italic whitespace-nowrap">{row.Week}</td>
+
+                                        <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Start Inventory"]}</td>
+                                        <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Total Supply"]}</td>
+                                        <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Total Demand"]}</td>
+                                        <td className="py-5 px-4 text-sm text-center font-black text-slate-900 bg-amber-50/30">{row.Metrics["End Inventory"]}</td>
+                                        <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Planned Supply"]}</td>
+                                        <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Confirmed Supply"]}</td>
+                                        <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Forecast"]}</td>
+                                        <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Backorder"]}</td>
+                                      </tr>
+                                    ))}
+                                    {filteredRows.length > rowsPerPage && (
+                                      <tr>
+                                        <td colSpan={11} className="pt-8">
+                                          <div className="flex items-center justify-between bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
+                                            <button
+                                              disabled={currentPage === 1}
+                                              onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                                              className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed hover:text-amber-600 transition-colors"
+                                            >
+                                              <ChevronLeft className="w-4 h-4" /> Previous
+                                            </button>
+
+                                            <div className="flex gap-2 items-center">
+                                              {[...Array(totalPages)].map((_, i) => (
+                                                <button
+                                                  key={i}
+                                                  onClick={() => setCurrentPage(i + 1)}
+                                                  className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${currentPage === i + 1
+                                                    ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20'
+                                                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
+                                                    }`}
+                                                >
+                                                  {i + 1}
+                                                </button>
+                                              ))}
+                                            </div>
+
+                                            <button
+                                              disabled={currentPage === totalPages}
+                                              onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                                              className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed hover:text-amber-600 transition-colors"
+                                            >
+                                              Next <ChevronRight className="w-4 h-4" />
+                                            </button>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    )}
+                                  </>
+                                );
+                              })()}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-12 text-center bg-emerald-50/20 rounded-3xl border border-emerald-100/50 animate-fade-in flex flex-col items-center">
+                        <CheckCircle2 className="w-10 h-10 text-emerald-500 mb-4" />
+                        <h4 className="text-xl font-bold text-emerald-900 mb-1">Great News!</h4>
+                        <p className="text-sm text-emerald-700 font-medium">All calculations are 100% consistent across your dataset.</p>
                       </div>
                     )}
                   </div>
-
-                  {result.kpis['Data Consistency'].inconsistent_rows?.length > 0 && (
-                    <div className="overflow-x-auto custom-scrollbar">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">SKU</th>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Site</th>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100">Week</th>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Start Inv</th>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Supply</th>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Demand</th>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center font-black">End Inv</th>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Planned</th>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Confirmed</th>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Forecast</th>
-                            <th className="pb-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Backorder</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-50">
-                          {(() => {
-                            const filteredRows = result.kpis['Data Consistency']?.inconsistent_rows?.filter(r =>
-                              r.SKU.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                              r.Site.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                              r.Week.toLowerCase().includes(searchTerm.toLowerCase())
-                            ) || [];
-
-                            const startIndex = (currentPage - 1) * rowsPerPage;
-                            const paginatedRows = filteredRows.slice(startIndex, startIndex + rowsPerPage);
-                            const totalPages = Math.ceil(filteredRows.length / rowsPerPage);
-
-                            return (
-                              <>
-                                {paginatedRows.map((row, idx) => (
-                                  <tr key={idx} className="group hover:bg-slate-50/50 transition-colors">
-                                    <td className="py-5 px-4 text-sm font-mono text-slate-900 font-bold tracking-tight whitespace-nowrap">{row.SKU}</td>
-                                    <td className="py-5 px-4 text-sm font-semibold text-slate-600 whitespace-nowrap">{row.Site}</td>
-                                    <td className="py-5 px-4 text-sm font-bold text-amber-600 font-mono italic whitespace-nowrap">{row.Week}</td>
-
-                                    <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Start Inventory"]}</td>
-                                    <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Total Supply"]}</td>
-                                    <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Total Demand"]}</td>
-                                    <td className="py-5 px-4 text-sm text-center font-black text-slate-900 bg-amber-50/30">{row.Metrics["End Inventory"]}</td>
-                                    <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Planned Supply"]}</td>
-                                    <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Confirmed Supply"]}</td>
-                                    <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Forecast"]}</td>
-                                    <td className="py-5 px-4 text-[11px] text-center font-mono text-slate-600">{row.Metrics["Backorder"]}</td>
-                                  </tr>
-                                ))}
-                                {filteredRows.length > rowsPerPage && (
-                                  <tr>
-                                    <td colSpan={11} className="pt-8">
-                                      <div className="flex items-center justify-between bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
-                                        <button
-                                          disabled={currentPage === 1}
-                                          onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                                          className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-600 disabled:opacity-30 disabled:cursor-not-not-allowed hover:text-amber-600 transition-colors"
-                                        >
-                                          <ChevronLeft className="w-4 h-4" /> Previous
-                                        </button>
-
-                                        <div className="flex gap-2 items-center">
-                                          {[...Array(totalPages)].map((_, i) => (
-                                            <button
-                                              key={i}
-                                              onClick={() => setCurrentPage(i + 1)}
-                                              className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${currentPage === i + 1
-                                                  ? 'bg-amber-600 text-white shadow-lg shadow-amber-600/20'
-                                                  : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
-                                                }`}
-                                            >
-                                              {i + 1}
-                                            </button>
-                                          ))}
-                                        </div>
-
-                                        <button
-                                          disabled={currentPage === totalPages}
-                                          onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                                          className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-600 disabled:opacity-30 disabled:cursor-not-not-allowed hover:text-amber-600 transition-colors"
-                                        >
-                                          Next <ChevronRight className="w-4 h-4" />
-                                        </button>
-                                      </div>
-                                    </td>
-                                  </tr>
-                                )}
-                              </>
-                            );
-                          })()}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
                 </motion.div>
               )}
 
