@@ -37,7 +37,7 @@ function getRoleUrl(manifest, role, fallbackUrl) {
   return fallbackUrl
 }
 
-export default function useData() {
+export default function useData(refreshTrigger = 0) {
   const [pivotData, setPivotData] = useState(null)
   const [flatData, setFlatData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -99,7 +99,7 @@ export default function useData() {
     }
 
     load()
-  }, [])
+  }, [refreshTrigger])
 
   const factorySites = useMemo(() => {
     if (!pivotData) return new Set()

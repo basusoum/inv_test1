@@ -2,6 +2,8 @@ import pandas as pd
 import numpy as np
 import os
 import random
+import shutil
+import json
 from datetime import date
 from collections import defaultdict
 from rca_rules_engine import compute_rca
@@ -17,6 +19,8 @@ DATA_FILE    = os.path.join(DATA_DIR, "synthetic_data.csv")
 OUTPUT_FILE  = os.path.join(DATA_DIR, "final_projection_results__aligned.csv")
 PIVOT_OUTPUT = os.path.join(DATA_DIR, "pivot_visualization.csv")
 EXCEL_OUTPUT = os.path.join(DATA_DIR, "pulse_pivot.xlsx")
+# Path to frontend public data directory for synchronization
+FRONTEND_DATA_DIR = os.path.join(_BASE, "..", "frontend", "frontend", "public", "data")
 
 TOTAL_PROJECTION_WEEKS = 12
 PRIORITY_RANK          = {"P1": 1, "P2": 2, "P3": 3}
@@ -27,6 +31,15 @@ _WEEK_BASE = pd.Timestamp("2026-02-08")
 WEEK_DATE  = {
     f"Week_{i}": (_WEEK_BASE + pd.Timedelta(weeks=i - 1)).strftime("%Y-%m-%d")
     for i in range(1, 13)
+}
+# Default Geographical Metadata for Sites
+GEO_METADATA = {
+    "FAC_01": {"Location": "Chicago",    "Region": "Midwest", "Lat": 41.8781, "Long": -87.6298},
+    "DC_01":  {"Location": "Gary",       "Region": "Midwest", "Lat": 41.5934, "Long": -87.3464},
+    "DC_02":  {"Location": "Aurora",     "Region": "Midwest", "Lat": 41.7606, "Long": -88.3201},
+    "DC_03":  {"Location": "Naperville", "Region": "Midwest", "Lat": 41.7508, "Long": -88.1535},
+    "DC_04":  {"Location": "Joliet",     "Region": "Midwest", "Lat": 41.5250, "Long": -88.0817},
+    "DC_05":  {"Location": "Elgin",      "Region": "Midwest", "Lat": 42.0350, "Long": -88.2826},
 }
 
 # ── Excel pivot layout ────────────────────────────────────────────────────────
@@ -147,10 +160,16 @@ def _project_sku_pass1(sku, dc, sku_weekly, first):
     ms          = first["Maximum Stock (Max)"]
     lead_time   = first["Replenishment / transportation lead time"]
     unit_price  = first.get("Unit Price", 0)
-    location    = first.get("Location", "N/A")
-    region      = first.get("Region", "N/A")
-    lat         = first.get("Latitude", 0.0)
-    lon         = first.get("Longitude", 0.0)
+    
+    # ≡ƒƒó Geo-Intelligence Fallback
+    site_id_val = str(dc).strip()
+    geo = GEO_METADATA.get(site_id_val, {})
+    
+    location    = first.get("Location") or geo.get("Location") or "N/A"
+    region      = first.get("Region") or geo.get("Region") or "N/A"
+    lat         = float(first.get("Latitude") if pd.notna(first.get("Latitude")) and first.get("Latitude") != 0 else geo.get("Lat", 0.0))
+    lon         = float(first.get("Longitude") if pd.notna(first.get("Longitude")) and first.get("Longitude") != 0 else geo.get("Long", 0.0))
+    
     site_hier   = first.get("Site", "DC")
     if isinstance(site_hier, str):
         site_hier = site_hier.strip().title() # Normalize to Title Case (Factory/Dc)
@@ -846,16 +865,81 @@ def build_excel_pivot(all_results, final_rows, alert_table_rows, output_path):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# DATA STANDARDIZATION
+# ══════════════════════════════════════════════════════════════════════════════
+
+def standardize_columns(df):
+    """
+    Intelligently maps user-provided columns to the canonical names 
+    expected by the projection engine.
+    """
+    mapping = {
+        'Material / SKU ID': ['Material / SKU ID', 'SKU', 'Material', 'Item', 'Material ID', 'Material / SKU ID'],
+        'Site ID': ['Site ID', 'Site', 'Location ID', 'DC ID', 'Factory ID', 'Site ID'],
+        'Safety Stock (SS)': ['Safety Stock (SS)', 'Safety Stock', 'SS', 'Minimum Stock', 'Target Safety Stock (in Units)', 'Safety Stock (SS)'],
+        'Maximum Stock (Max)': ['Maximum Stock (Max)', 'Maximum Stock', 'Max Stock', 'MS', 'Target Max', 'Target Max Stock (in Units)', 'Maximum Stock (Max)'],
+        'Replenishment / transportation lead time': ['Replenishment / transportation lead time', 'Lead Time', 'LT', 'Lead_Time', 'LeadTime', 'Replenishment / transportation lead time'],
+        'Forecast quantity': ['Forecast quantity', 'Forecast', 'Demand', 'Total Forecast/Order', 'Quantity', 'Forecast quantity'],
+        'Current on-hand inventory quantity': ['Current on-hand inventory quantity', 'On-Hand', 'Stock', 'Inventory', 'Current Inventory', 'Current on-hand inventory quantity'],
+        'Confirmed supply quantities': ['Confirmed supply quantities', 'Supply', 'Confirmed Supply', 'Receipts', 'Confirm Prod', 'Confirmed Prod', 'Confirmed supply quantities'],
+        'Planned supply quantities': ['Planned supply quantities', 'Planned Supply', 'Projected Supply', 'Planned Prod', 'Planned Production', 'Planned supply quantities'],
+        'Week_Index': ['Week_Index', 'Week Index', 'Week No', 'Week Number', 'Week_Index'],
+        'Material description': ['Material description', 'Description', 'Material Name', 'Material description'],
+        'Unit Price': ['Unit Price', 'Price', 'Price/Unit', 'Unit Price'],
+        'Location': ['Location', 'City', 'Place', 'Location'],
+        'Region': ['Region', 'Area', 'Zone', 'Region'],
+        'Latitude': ['Latitude', 'Lat', 'Latitude'],
+        'Longitude': ['Longitude', 'Long', 'Lon', 'Longitude'],
+        'Site': ['Site', 'Site Type', 'Location Type', 'Site'],
+        'Material / SKU ID': ['Material / SKU ID', 'SKU', 'Material', 'Item', 'Material ID']
+    }
+
+    cols = df.columns.tolist()
+    rename_dict = {}
+
+    for canonical, variations in mapping.items():
+        # Skip if canonical is already in columns
+        if canonical in cols:
+            continue
+            
+        # Try to find a match among variations
+        for var in variations:
+            match = next((c for c in cols if c.strip().lower() == var.lower()), None)
+            if match:
+                rename_dict[match] = canonical
+                break
+    
+    if rename_dict:
+        print(f"Standardizing column names: {rename_dict}")
+        return df.rename(columns=rename_dict)
+    return df
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # MAIN
 # ══════════════════════════════════════════════════════════════════════════════
 
-def run_mass_projection():
-    if not os.path.exists(DATA_FILE):
-        print("Error: synthetic_data.csv not found. Run generate_synthetic_data.py first.")
-        return
-
-    print("Loading synthetic data...")
-    df = pd.read_csv(DATA_FILE)
+def run_mass_projection(df=None):
+    if df is None:
+        if not os.path.exists(DATA_FILE):
+            print("Error: synthetic_data.csv not found. Run generate_synthetic_data.py first.")
+            return
+        print("Loading synthetic data from disk...")
+        df = pd.read_csv(DATA_FILE)
+    else:
+        print("Processing provided DataFrame...")
+        # Standardize columns before saving and processing
+        df = standardize_columns(df)
+        
+        # Save a copy as synthetic_data.csv for record keeping
+        os.makedirs(DATA_DIR, exist_ok=True)
+        df.to_csv(DATA_FILE, index=False)
+    
+    # Final check for critical columns after standardization
+    critical_cols = ['Material / SKU ID', 'Site ID', 'Safety Stock (SS)', 'Forecast quantity']
+    missing = [c for c in critical_cols if c not in df.columns]
+    if missing:
+        raise KeyError(f"Missing required columns (even after mapping): {missing}. Please check your data format.")
 
     # Assign SKU Category (A/B/C) — one per SKU, fixed with seed
     random.seed(42)
@@ -942,5 +1026,43 @@ def run_mass_projection():
     print(f"Alert report saved to: {alert_report_xlsx}")
 
 
+def sync_to_frontend():
+    """Copies generated data files to the frontend/public/data directory."""
+    if not os.path.exists(FRONTEND_DATA_DIR):
+        print(f"Warning: Frontend data directory not found at {FRONTEND_DATA_DIR}")
+        return
+
+    # Files to sync (mapping source name to target name as expected by useData hook)
+    sync_map = {
+        "pivot_visualization.csv": "pivot_visualization.csv",
+        "final_projection_results__aligned.csv": "projection_results.csv",
+        "Alert_Center_Report.csv": "Alert_Center_Report.csv",
+        "pulse_pivot.xlsx": "pulse_pivot.xlsx"
+    }
+
+    print(f"Syncing data to frontend: {FRONTEND_DATA_DIR}")
+    for src_name, dest_name in sync_map.items():
+        src_path = os.path.join(DATA_DIR, src_name)
+        dest_path = os.path.join(FRONTEND_DATA_DIR, dest_name)
+        if os.path.exists(src_path):
+            shutil.copy2(src_path, dest_path)
+            print(f"  [OK] {src_name} -> {dest_name}")
+
+    # Generate or update manifest.json in the frontend
+    manifest_path = os.path.join(FRONTEND_DATA_DIR, "manifest.json")
+    manifest = {
+        "generatedAt": date.today().strftime("%Y-%m-%d %H:%M:%S"),
+        "roles": {
+            "pivot": "/data/pivot_visualization.csv",
+            "projection": "/data/projection_results.csv",
+            "triage": "/data/Alert_Center_Report.csv"
+        }
+    }
+    with open(manifest_path, 'w') as f:
+        json.dump(manifest, f, indent=2)
+    print(f"  [OK] manifest.json updated")
+
+
 if __name__ == "__main__":
     run_mass_projection()
+    sync_to_frontend()

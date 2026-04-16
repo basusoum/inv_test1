@@ -25,6 +25,7 @@ from google.genai import types
 
 from validation import validate_data
 from kpi import calculate_kpis
+from inventory_projection_poc import run_mass_projection, sync_to_frontend
 
 load_dotenv()
 
@@ -256,9 +257,15 @@ async def validate_file_endpoint(file: UploadFile = File(...)):
         validation_results = validate_data(df)
         kpi_results = calculate_kpis(df)
         
+        # 🔹 Run the full projection pipeline and sync to frontend
+        print("[backend] Triggering projection pipeline for uploaded file...")
+        run_mass_projection(df)
+        sync_to_frontend()
+        
         return sanitize_data({
             "status": "success",
             "validation": validation_results,
+            "pipeline_success": True,
             **kpi_results
         })
     except Exception as e:
@@ -285,9 +292,15 @@ async def validate_db_endpoint(payload: DBConnectionPayload):
         validation_results = validate_data(df)
         kpi_results = calculate_kpis(df)
         
+        # 🔹 Run the full projection pipeline and sync to frontend
+        print("[backend] Triggering projection pipeline for DB query...")
+        run_mass_projection(df)
+        sync_to_frontend()
+        
         return sanitize_data({
             "status": "success",
             "validation": validation_results,
+            "pipeline_success": True,
             **kpi_results
         })
     except Exception as e:

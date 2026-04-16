@@ -14,26 +14,8 @@ import {
 } from 'react-simple-maps'
 import clsx from 'clsx'
 
-// Map data URL (TopoJSON)
-const GEO_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json"
-
-const SITES = [
-  { id: 'F1',  type: 'Factory', label: 'Manufacturing Hub', city: 'North Bergen', lat: 40.7831, lng: -74.0202 },
-  { id: 'DC1', type: 'DC',      label: 'Regional DC',       city: 'Chicago',      lat: 41.8781, lng: -87.6298 },
-  { id: 'DC2', type: 'DC',      label: 'Regional DC',       city: 'Dallas',       lat: 32.7767, lng: -96.7970 },
-  { id: 'DC3', type: 'DC',      label: 'Regional DC',       city: 'Atlanta',      lat: 33.7490, lng: -84.3880 },
-  { id: 'DC4', type: 'DC',      label: 'Distribution Hub',  city: 'Los Angeles',  lat: 34.0522, lng: -118.2437 },
-  { id: 'DC5', type: 'DC',      label: 'Northeast DC',      city: 'Jersey City',  lat: 40.7178, lng: -74.0431 },
-]
-
-// Factory → connected DC IDs
-const FACTORY_DCS = {
-  F1: ['DC1', 'DC2', 'DC3', 'DC4', 'DC5'],
-}
-
-const DC_SITES = SITES.filter(s => s.type === 'DC')
-
-function getStatus(endInv, safetyStock, maxStock) {
+// ≡ƒìÀ Dynamic Site Discovery Help
+const getStatus = (endInv, safetyStock, maxStock) => {
   if (endInv < safetyStock) return 'shortage'
   if (endInv > maxStock)    return 'excess'
   return 'healthy'
@@ -133,7 +115,6 @@ function DCDropdown({ dcList, selectedDC, onSelectDC }) {
               exit={{ opacity: 0, scale: 0.95 }}
               className="absolute left-0 right-0 top-full mt-2 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-[200px] overflow-y-auto custom-scrollbar"
             >
-              {/* All DCs option */}
               <button
                 onClick={() => { onSelectDC('all'); setIsOpen(false) }}
                 className={clsx(
@@ -167,7 +148,7 @@ function DCDropdown({ dcList, selectedDC, onSelectDC }) {
   )
 }
 
-function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose, skuList, selectedSku, onSelectSku, selectedDC, onSelectDC }) {
+function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose, skuList, selectedSku, onSelectSku, selectedDC, onSelectDC, dcSites }) {
   const isFactory = node.type === 'Factory'
   const [isOpen, setIsOpen] = useState(false)
   const dateStr = activeWeek?.weekDate || `Week ${activeWeek?.weekIndex}`
@@ -193,7 +174,7 @@ function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose, skuL
 
       {/* DC Dropdown — only for Factory */}
       {isFactory && (
-        <DCDropdown dcList={DC_SITES} selectedDC={selectedDC} onSelectDC={onSelectDC} />
+        <DCDropdown dcList={dcSites} selectedDC={selectedDC} onSelectDC={onSelectDC} />
       )}
 
       {/* SKU + Week Dropdowns — side by side */}
@@ -249,7 +230,7 @@ function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose, skuL
   )
 }
 
-function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, onSelectWeek, skuList, selectedSku, onSelectSku, selectedDC, onSelectDC }) {
+function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, onSelectWeek, skuList, selectedSku, onSelectSku, selectedDC, onSelectDC, dcSites }) {
   const wk = weekData.find(w => w.weekIndex === activeWeekIndex) || weekData[0]
   const activeWeek = allWeeks.find(w => w.weekIndex === activeWeekIndex)
   const meta = wk ? STATUS_META[wk.status] : STATUS_META.healthy
@@ -258,17 +239,9 @@ function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, on
 
   return (
     <div className="flex flex-col h-full bg-[#0f172a] p-2.5 space-y-2 overflow-hidden">
-      <SelectionCard 
-        node={node} 
-        activeWeek={activeWeek} 
-        allWeeks={allWeeks} 
-        onSelectWeek={onSelectWeek} 
-        onClose={onClose}
-        skuList={skuList}
-        selectedSku={selectedSku}
-        onSelectSku={onSelectSku}
         selectedDC={selectedDC}
         onSelectDC={onSelectDC}
+        dcSites={dcSites}
       />
 
 
@@ -343,13 +316,61 @@ function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, on
   )
 }
 
+// Map data URL (TopoJSON)
+const GEO_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json"
+
 export default function NetworkMap({ data }) {
   const [selectedNode,    setSelectedNode]    = useState(null)
   const [activeWeekIndex, setActiveWeekIndex] = useState(null)
   const [center,          setCenter]          = useState([0, 0])
   const [zoom,            setZoom]            = useState(1)
   const [selectedSku,     setSelectedSku]     = useState('all')
-  const [selectedDC,      setSelectedDC]      = useState('all') // only relevant for Factory nodes
+  const [selectedDC,      setSelectedDC]      = useState('all') 
+
+  // 1. Dynamic Site Discovery
+  const sites = useMemo(() => {
+    if (!data?.length) return []
+    const siteMap = {}
+    
+    // Scan unique sites
+    data.forEach(r => {
+      const id = r["Site ID"] || r["Site"]
+      if (!id || siteMap[id]) return
+      
+      const type = (r["Site Type"] || "DC").trim().toLowerCase() === 'factory' ? 'Factory' : 'DC'
+      
+      // Handle missing/zero coordinates with a deterministic "Jitter" spread 
+      // centered around a default Midwest location if needed
+      let lat = parseFloat(r["Latitude"])
+      let lon = parseFloat(r["Longitude"])
+      
+      if (!lat || !lon || (lat === 0 && lon === 0)) {
+        // Fallback: Create a small grid around Midwest
+        const idx = Object.keys(siteMap).length
+        lat = 41.8781 + (Math.floor(idx / 3) * 0.5) - 0.5
+        lon = -87.6298 + ((idx % 3) * 0.5) - 0.5
+      }
+
+      siteMap[id] = {
+        id,
+        type,
+        label: r["Location"] !== "N/A" ? r["Location"] : (type === 'Factory' ? 'Manufacturing Hub' : 'Distribution Center'),
+        city:  r["Location"] !== "N/A" ? r["Location"] : id,
+        lat,
+        lng: lon
+      }
+    })
+    
+    return Object.values(siteMap)
+  }, [data])
+
+  // 2. Dynamic Factory → DC mapping
+  const factoryDcMap = useMemo(() => {
+    const factory = sites.find(s => s.type === 'Factory')
+    const dcs = sites.filter(s => s.type === 'DC').map(s => s.id)
+    if (!factory) return {}
+    return { [factory.id]: dcs }
+  }, [sites])
 
   const handleZoomIn  = () => setZoom(z => Math.min(8, z * 1.5))
   const handleZoomOut = () => setZoom(z => Math.max(1, z / 1.5))
@@ -370,43 +391,40 @@ export default function NetworkMap({ data }) {
     if (allWeeks.length && activeWeekIndex === null) setActiveWeekIndex(allWeeks[0].weekIndex)
   }, [allWeeks])
 
-  // Reset SKU + DC selection when node changes
   useEffect(() => {
     setSelectedSku('all')
     setSelectedDC('all')
   }, [selectedNode])
 
-  // Derive effective site IDs to query:
-  // - DC node  → just that DC
-  // - Factory + All DCs → all connected DCs
-  // - Factory + specific DC → that DC only
   const effectiveSiteIds = useMemo(() => {
     if (!selectedNode) return []
     if (selectedNode.type === 'Factory') {
-      const connected = FACTORY_DCS[selectedNode.id] || []
+      const connected = factoryDcMap[selectedNode.id] || []
       return selectedDC === 'all' ? connected : [selectedDC]
     }
     return [selectedNode.id]
-  }, [selectedNode, selectedDC])
+  }, [selectedNode, selectedDC, factoryDcMap])
 
-  // All SKUs available at the effective sites
   const skusForNode = useMemo(() => {
     if (!data?.length || !effectiveSiteIds.length) return []
-    const skus = [...new Set(data.filter(r => effectiveSiteIds.includes(r.Site)).map(r => r.SKU))].filter(Boolean).sort()
+    const siteKey = data[0]?.["Site ID"] ? "Site ID" : "Site"
+    const skus = [...new Set(data.filter(r => effectiveSiteIds.includes(r[siteKey])).map(r => r.SKU))].filter(Boolean).sort()
     return skus
   }, [data, effectiveSiteIds])
 
   const siteStatusForWeek = useMemo(() => {
     if (!data?.length || activeWeekIndex === null) return {}
     const result = {}
-    SITES.forEach(site => {
-      const rows = data.filter(r => r.Site === site.id && r.Week_Index === activeWeekIndex)
+    const siteKey = data[0]?.["Site ID"] ? "Site ID" : "Site"
+    
+    sites.forEach(site => {
+      const rows = data.filter(r => r[siteKey] === site.id && r.Week_Index === activeWeekIndex)
       if (!rows.length) { result[site.id] = 'healthy'; return }
       let endInv = 0, safetyStock = 0, maxStock = 0
       const seen = new Set()
       rows.forEach(r => {
         endInv += (r['End. Inventory'] || 0)
-        const k = `${r.SKU}|${r.Site}`
+        const k = `${r.SKU}|${r[siteKey]}`
         if (!seen.has(k)) {
           safetyStock += (r['Target Safety Stock (in Units)'] || 0)
           maxStock    += (r['Target Max Stock (in Units)'] || 0)
@@ -416,13 +434,14 @@ export default function NetworkMap({ data }) {
       result[site.id] = getStatus(endInv, safetyStock, maxStock)
     })
     return result
-  }, [data, activeWeekIndex])
+  }, [data, activeWeekIndex, sites])
 
   const siteWeekData = useMemo(() => {
     if (!data?.length || !effectiveSiteIds.length) return []
-    // Filter by effective sites, and also by selected SKU if not 'all'
+    const siteKey = data[0]?.["Site ID"] ? "Site ID" : "Site"
+    
     const relevant = data.filter(r =>
-      effectiveSiteIds.includes(r.Site) && (selectedSku === 'all' || r.SKU === selectedSku)
+      effectiveSiteIds.includes(r[siteKey]) && (selectedSku === 'all' || r.SKU === selectedSku)
     )
     if (!relevant.length) return []
     const weeks = [...new Set(relevant.map(r => r.Week_Index))].sort((a, b) => a - b)
@@ -445,7 +464,7 @@ export default function NetworkMap({ data }) {
         excess      += (r['Excess'] || 0)
         if (r['ESTN%'] !== undefined) { estnPct += (r['ESTN%'] || 0); estnCount++ }
         if (r['MSTN%'] !== undefined) { mstnPct += (r['MSTN%'] || 0); mstnCount++ }
-        const k = `${r.SKU}|${r.Site}`
+        const k = `${r.SKU}|${r[siteKey]}`
         if (!seen.has(k)) {
           safetyStock += (r['Target Safety Stock (in Units)'] || 0)
           maxStock    += (r['Target Max Stock (in Units)'] || 0)
@@ -468,7 +487,8 @@ export default function NetworkMap({ data }) {
   const siteFlows = useMemo(() => {
     if (!data?.length) return {}
     const flows = {}
-    data.forEach(r => { flows[r.Site] = (flows[r.Site] || 0) + (r['Total Supply'] || 0) })
+    const siteKey = data[0]?.["Site ID"] ? "Site ID" : "Site"
+    data.forEach(r => { flows[r[siteKey]] = (flows[r[siteKey]] || 0) + (r['Total Supply'] || 0) })
     return flows
   }, [data])
 
@@ -612,28 +632,33 @@ export default function NetworkMap({ data }) {
 
                 {/* Connection Lines (Flows) */}
                 <g filter="url(#glow)">
-                  {SITES.filter(s => s.type === 'DC').map(dc => {
-                    const fromCoords = [-74.0202, 40.7831] // Factory (F1)
-                    const toCoords   = [dc.lng, dc.lat]
-                    const sw = flowToStroke(dc.id)
-                    const isSelected = selectedNode?.id === dc.id || selectedNode?.id === 'F1'
+                  {(() => {
+                    const factory = sites.find(s => s.type === 'Factory')
+                    if (!factory) return null
                     
-                    return (
-                      <Line
-                        key={`flow-${dc.id}`}
-                        from={fromCoords}
-                        to={toCoords}
-                        stroke={isSelected ? "#60a5fa" : "#334155"}
-                        strokeWidth={sw}
-                        strokeLinecap="round"
-                        opacity={isSelected ? 0.9 : 0.4}
-                      />
-                    )
-                  })}
+                    return sites.filter(s => s.type === 'DC').map(dc => {
+                      const fromCoords = [factory.lng, factory.lat]
+                      const toCoords   = [dc.lng, dc.lat]
+                      const sw = flowToStroke(dc.id)
+                      const isSelected = selectedNode?.id === dc.id || selectedNode?.id === factory.id
+                      
+                      return (
+                        <Line
+                          key={`flow-${dc.id}`}
+                          from={fromCoords}
+                          to={toCoords}
+                          stroke={isSelected ? "#60a5fa" : "#334155"}
+                          strokeWidth={sw}
+                          strokeLinecap="round"
+                          opacity={isSelected ? 0.9 : 0.4}
+                        />
+                      )
+                    })
+                  })()}
                 </g>
 
                 {/* Site Markers */}
-                {SITES.map(site => {
+                {sites.map(site => {
                   const status = siteStatusForWeek[site.id] || 'healthy'
                   const meta = STATUS_META[status]
                   const nodeColor = site.type === 'Factory' ? '#F59E0B' : meta.color
@@ -740,6 +765,7 @@ export default function NetworkMap({ data }) {
               onSelectSku={setSelectedSku}
               selectedDC={selectedDC}
               onSelectDC={setSelectedDC}
+              dcSites={sites.filter(s => s.type === 'DC')}
             />
           </motion.div>
         ) : (
@@ -770,7 +796,7 @@ export default function NetworkMap({ data }) {
               </div>
 
               <div className="w-full space-y-2 mt-4 overflow-y-auto max-h-[250px] custom-scrollbar pr-1">
-                {SITES.map(site => {
+                {sites.map(site => {
                   const status = siteStatusForWeek[site.id] || 'healthy'
                   const meta   = STATUS_META[status]
                   return (

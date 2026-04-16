@@ -100,7 +100,7 @@ const KPICard = ({ name, value, onClick, isSelected }) => {
   );
 };
 
-export default function DataValidationTab({ validationState, setValidationState }) {
+export default function DataValidationTab({ validationState, setValidationState, onValidationSuccess }) {
   const {
     dataSource,
     file,
@@ -218,6 +218,7 @@ export default function DataValidationTab({ validationState, setValidationState 
       const data = await response.json();
       if (data.status === 'success') {
         setResult(data);
+        if (onValidationSuccess) onValidationSuccess();
       } else {
         setError(data.message || 'Validation failed');
       }
