@@ -17,21 +17,21 @@ FACTORY_ID = "F1"
 DC_IDS     = [f"DC{i}" for i in range(1, NUM_DCS + 1)]
 
 SITE_DESC = {
-    "F1":  "Midwest Manufacturing Hub - Gary",
-    "DC1": "Chicago Regional DC",
-    "DC2": "Aurora Distribution Center",
-    "DC3": "Naperville Logistics Hub",
-    "DC4": "Joliet Fulfillment Center",
-    "DC5": "Elgin Distribution Center",
+    "F1":  "Midwest Manufacturing Hub - Detroit",
+    "DC1": "Northeast Regional DC - New York",
+    "DC2": "West Coast Distribution Center - LA",
+    "DC3": "South Central Logistics Hub - Dallas",
+    "DC4": "Northwest Fulfillment Center - Seattle",
+    "DC5": "Southeast Distribution Center - Miami",
 }
 
 SITE_LOCATIONS = {
-    "F1":  {"Location": "Gary",       "Region": "Midwest", "Lat": 41.5934, "Long": -87.3464},
-    "DC1": {"Location": "Chicago",    "Region": "Midwest", "Lat": 41.8781, "Long": -87.6298},
-    "DC2": {"Location": "Aurora",     "Region": "Midwest", "Lat": 41.7606, "Long": -88.3201},
-    "DC3": {"Location": "Naperville", "Region": "Midwest", "Lat": 41.7508, "Long": -88.1535},
-    "DC4": {"Location": "Joliet",     "Region": "Midwest", "Lat": 41.5250, "Long": -88.0817},
-    "DC5": {"Location": "Elgin",      "Region": "Midwest", "Lat": 42.0350, "Long": -88.2826},
+    "F1":  {"Location": "Detroit",     "Region": "Midwest",   "Lat": 42.3314, "Long": -83.0458},
+    "DC1": {"Location": "New York",    "Region": "Northeast", "Lat": 40.7128, "Long": -74.0060},
+    "DC2": {"Location": "Los Angeles", "Region": "West",      "Lat": 34.0522, "Long": -118.2437},
+    "DC3": {"Location": "Dallas",      "Region": "South",     "Lat": 32.7767, "Long": -96.7970},
+    "DC4": {"Location": "Seattle",     "Region": "Northwest", "Lat": 47.6062, "Long": -122.3321},
+    "DC5": {"Location": "Miami",       "Region": "Southeast", "Lat": 25.7617, "Long": -80.1918},
 }
 
 BU_CATEGORY = {
