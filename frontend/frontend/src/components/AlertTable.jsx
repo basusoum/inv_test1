@@ -34,6 +34,7 @@ const ALL_COLS = [
   { key: 'Alert_ID',       label: 'Alert ID',    mono: true        },
   { key: 'SKU',            label: 'SKU',         bold: true, filterable: true },
   { key: 'Site',           label: 'Site',        filterable: true  },
+  { key: 'Site Type',      label: 'Site Type',   filterable: true  },
   { key: 'Week_Index',     label: 'Week',        mono: true, filterable: true },
   { key: 'Alert',          label: 'Alert',       filterable: true  },
   { key: 'Alert Type',     label: 'Type',        filterable: true  },
@@ -48,7 +49,7 @@ const ALL_COLS = [
 ]
 
 const DEFAULT_VISIBLE = new Set([
-  'Priority', 'Priority_Score', 'Alert_ID', 'SKU', 'Site',
+  'Priority', 'Priority_Score', 'Alert_ID', 'SKU', 'Site', 'Site Type',
   'Week_Index', 'Alert', 'Alert Type', 'Shortage', 'Excess', 'Out of stock Value($)', 'Excess and over($)', 
   'Agentic_RCA',
 ])
@@ -239,6 +240,7 @@ export default function AlertTable({ data }) {
   const [priFilter,       setPriFilter]       = useState('all')
   const [skuFilter,       setSkuFilter]       = useState('all')
   const [siteFilter,      setSiteFilter]      = useState('all')
+  const [siteTypeFilter,  setSiteTypeFilter]  = useState('all')
   const [alertTypeFilter, setAlertTypeFilter] = useState('all')
   const [weekFilter,      setWeekFilter]      = useState('all')
   const [search,          setSearch]          = useState('')
@@ -336,12 +338,18 @@ export default function AlertTable({ data }) {
     alertTypes: [...new Set(alerts.map(a => a['Alert Type']).filter(Boolean))].sort(),
   }), [alerts])
 
+  const availableSites = useMemo(() => {
+    if (siteTypeFilter === 'all') return sites
+    return [...new Set(alerts.filter(a => a['Site Type'] === siteTypeFilter).map(a => a.Site))].sort()
+  }, [alerts, sites, siteTypeFilter])
+
   // ── Top-level filter ─────────────────────────────────────────────────────────
   const topFiltered = useMemo(() =>
     enrichedAlerts.filter(a => {
       if (priFilter       !== 'all' && a.Priority        !== priFilter)       return false
       if (skuFilter       !== 'all' && a.SKU             !== skuFilter)       return false
       if (siteFilter      !== 'all' && a.Site            !== siteFilter)      return false
+      if (siteTypeFilter  !== 'all' && a['Site Type']    !== siteTypeFilter)   return false
       if (alertTypeFilter !== 'all' && a['Alert Type']   !== alertTypeFilter) return false
       if (weekFilter      !== 'all' && String(a.Week_Index) !== weekFilter)   return false
       if (search) {
@@ -470,7 +478,7 @@ export default function AlertTable({ data }) {
 
   const resetTopFilters = () => {
     setPriFilter('all'); setSkuFilter('all'); setSiteFilter('all')
-    setAlertTypeFilter('all'); setWeekFilter('all'); setSearch('')
+    setSiteTypeFilter('all'); setAlertTypeFilter('all'); setWeekFilter('all'); setSearch('')
   }
 
   const handleDownloadCSV = async (rows, filename = 'alert_center_data') => {
@@ -515,7 +523,7 @@ export default function AlertTable({ data }) {
 
   const activeTopFilterCount = [
     priFilter !== 'all', skuFilter !== 'all', siteFilter !== 'all',
-    alertTypeFilter !== 'all', weekFilter !== 'all', !!search,
+    siteTypeFilter !== 'all', alertTypeFilter !== 'all', weekFilter !== 'all', !!search,
   ].filter(Boolean).length
 
   // ── Cell renderer ────────────────────────────────────────────────────────────
@@ -734,17 +742,22 @@ export default function AlertTable({ data }) {
           <option value="all">All Types</option>
           {alertTypes.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
-        <select value={weekFilter} onChange={e => { setWeekFilter(e.target.value); setPage(1) }} className="select-dark">
-          <option value="all">All Weeks</option>
-          {weeks.map(w => <option key={w} value={String(w)}>Week {w}</option>)}
+        <select value={siteTypeFilter} onChange={e => { setSiteTypeFilter(e.target.value); setSiteFilter('all'); setPage(1) }} className="select-dark">
+          <option value="all">All Site Types</option>
+          <option value="Factory">Factory</option>
+          <option value="DC">DC</option>
+        </select>
+        <select value={siteFilter} onChange={e => { setSiteFilter(e.target.value); setPage(1) }} className="select-dark">
+          <option value="all">All Sites ({availableSites.length})</option>
+          {availableSites.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
         <select value={skuFilter} onChange={e => { setSkuFilter(e.target.value); setPage(1) }} className="select-dark">
           <option value="all">All SKUs</option>
           {skus.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select value={siteFilter} onChange={e => { setSiteFilter(e.target.value); setPage(1) }} className="select-dark">
-          <option value="all">All Sites</option>
-          {sites.map(s => <option key={s} value={s}>{s}</option>)}
+        <select value={weekFilter} onChange={e => { setWeekFilter(e.target.value); setPage(1) }} className="select-dark">
+          <option value="all">All Weeks</option>
+          {weeks.map(w => <option key={w} value={String(w)}>Week {w}</option>)}
         </select>
         {(activeTopFilterCount > 0 || activeColFilterCount > 0) && (
           <button

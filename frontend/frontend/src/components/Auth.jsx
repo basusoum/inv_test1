@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Lock, User, ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Mail, Lock, User, ArrowRight, Eye, EyeOff, Loader2, Box } from 'lucide-react';
 
 export default function Auth({ onAuthenticated }) {
   const [isLogin, setIsLogin] = useState(true);
@@ -19,180 +19,137 @@ export default function Auth({ onAuthenticated }) {
 
   const toggleMode = () => setIsLogin(!isLogin);
 
-  const slideVariants = {
-    initial: { opacity: 0, x: 20 },
-    animate: { opacity: 1, x: 0 },
-    exit: { opacity: 0, x: -20 },
-  };
-
   return (
-    <div 
-      className="min-h-screen flex items-center justify-center relative overflow-hidden"
-      style={{
-        backgroundImage: "url('/supply-bg.png')",
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat'
-      }}
-    >
-      {/* Subtle overlay for better text contrast/readability */}
-      <div className="absolute inset-0 bg-white/60 backdrop-blur-[4px] pointer-events-none" />
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-white font-sans overflow-hidden">
+      
+      {/* Left Section: Illustration */}
+      <div className="hidden lg:flex items-start justify-center pt-8 p-12 bg-[#F9F7F2] relative">
+        <div className="relative w-full max-w-lg aspect-square flex items-center justify-center">
+            {/* Circular Background Decor */}
+            <div className="absolute inset-0 rounded-full bg-[#F3F0E9] scale-150 opacity-40" />
+            <div className="absolute inset-0 rounded-full border border-slate-200/30 scale-[1.7]" />
+            
+            <motion.img 
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 1, ease: "easeOut" }}
+              src="/login-hero.png" 
+              alt="Logistics Illustration" 
+              className="relative z-10 w-full h-full object-contain"
+            />
+        </div>
+      </div>
 
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="glass w-full max-w-[420px] p-8 md:p-10 relative z-10 m-4 shadow-2xl rounded-2xl border border-white/20"
-      >
-        <div className="flex flex-col items-center mb-8 relative z-10">
-          {/* Typographic Logo mimicking Sidebar */}
-          <div className="text-center mb-6">
-            <h1 className="text-4xl font-bold tracking-tight text-blue-600 leading-none">Inventory</h1>
-            <p className="text-sm text-slate-900 font-bold uppercase tracking-[0.15em] mt-1.5">
-              Intelligence
+      {/* Right Section: Login Form */}
+      <div className="flex flex-col items-center pt-8 lg:pt-10 p-8 lg:px-16 bg-[#FDFBF7] relative h-full overflow-y-auto">
+        <motion.div 
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="w-full max-w-[380px] space-y-4"
+        >
+          {/* Logo Area */}
+          <div className="flex flex-col items-center mb-2">
+             <img src="/genpact-logo.png" alt="Genpact Logo" className="h-20 w-auto mb-2" />
+             <div className="space-y-1 text-center">
+                <h1 className="text-[26px] font-bold text-[#1A1A1A] tracking-tight leading-tight">Inventory Intelligence</h1>
+                <p className="text-[#666666] text-xs font-normal">Sign in to access your dashboard</p>
+             </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            {/* Email Field */}
+            <div className="space-y-1">
+              <label className="text-[13px] font-semibold text-[#1A1A1A] ml-0.5">Email</label>
+              <div className="relative group">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                  <User className="h-[17px] w-[17px] text-slate-400" />
+                </div>
+                <input
+                  type="email"
+                  required
+                  className="block w-full pl-9 pr-4 py-2 border border-[#D1D5DB] rounded-lg bg-[#FAFAFA] focus:outline-none focus:ring-1 focus:ring-[#FFA500]/50 transition-all text-[13px] text-slate-900 placeholder:text-slate-400"
+                  placeholder="product.manager@company.com"
+                />
+              </div>
+            </div>
+
+            {/* Password Field */}
+            <div className="space-y-1">
+              <label className="text-[13px] font-semibold text-[#1A1A1A] ml-0.5">Password</label>
+              <div className="relative group">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                  <Lock className="h-[17px] w-[17px] text-slate-400" />
+                </div>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  className="block w-full pl-9 pr-10 py-2 border border-[#D1D5DB] rounded-lg bg-[#FAFAFA] focus:outline-none focus:ring-1 focus:ring-[#FFA500]/50 transition-all text-[13px] text-slate-900 placeholder:text-slate-400"
+                  placeholder="••••••••"
+                />
+                <button
+                  type="button"
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  <Eye className="h-3.5 w-3.5 text-slate-400" />
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full bg-[#FFA500] hover:bg-[#FF9500] text-white font-bold py-2.5 px-6 rounded-lg transition-all flex items-center justify-center uppercase tracking-wide text-[13px] mt-1 disabled:opacity-75"
+            >
+              {isLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                'SIGN IN'
+              )}
+            </button>
+          </form>
+
+          <div className="text-center pt-1">
+            <p className="text-[10px] text-[#666666]">
+              Demo: Use any email and password to login
             </p>
           </div>
 
-          <h2 className="text-xl font-bold font-display text-slate-900 tracking-tight">
-            {isLogin ? 'Welcome Back' : 'Create an Account'}
-          </h2>
-          <p className="text-sm text-slate-500 mt-2 text-center">
-            {isLogin 
-              ? 'Enter your credentials to securely log in' 
-              : 'Sign up to get started with Inventory Intelligence'}
-          </p>
-        </div>
-
-        <div className="relative">
-          <AnimatePresence mode="wait">
-            <motion.form 
-              key={isLogin ? 'login' : 'signup'}
-              variants={slideVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={{ duration: 0.3 }}
-              onSubmit={handleSubmit}
-              className="space-y-4"
-            >
-              {!isLogin && (
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-600 ml-1">Full Name</label>
-                  <div className="relative group">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <User className="h-5 w-5 text-slate-400 group-focus-within:text-gold transition-colors" />
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl bg-white/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/20 focus:border-gold transition-all text-sm text-slate-900 placeholder:text-slate-400"
-                      placeholder="John Doe"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600 ml-1">Email Address</label>
-                <div className="relative group">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Mail className="h-5 w-5 text-slate-400 group-focus-within:text-gold transition-colors" />
-                  </div>
-                  <input
-                    type="email"
-                    required
-                    className="block w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl bg-white/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/20 focus:border-gold transition-all text-sm text-slate-900 placeholder:text-slate-400"
-                    placeholder="name@company.com"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between ml-1">
-                  <label className="text-xs font-semibold text-slate-600">Password</label>
-                  {isLogin && (
-                    <a href="#" className="text-xs font-medium text-gold hover:text-gold-dim transition-colors" onClick={(e) => e.preventDefault()}>
-                      Forgot password?
-                    </a>
-                  )}
-                </div>
-                <div className="relative group">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Lock className="h-5 w-5 text-slate-400 group-focus-within:text-gold transition-colors" />
-                  </div>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    className="block w-full pl-10 pr-10 py-2.5 border border-slate-200 rounded-xl bg-white/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-gold/20 focus:border-gold transition-all text-sm text-slate-900 placeholder:text-slate-400"
-                    placeholder="••••••••"
-                  />
-                  <button
-                    type="button"
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4 text-slate-400 hover:text-slate-600 transition-colors" />
-                    ) : (
-                      <Eye className="h-4 w-4 text-slate-400 hover:text-slate-600 transition-colors" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {isLogin && (
-                <div className="flex items-center mt-2 pl-1">
-                  <input
-                    id="remember-me"
-                    name="remember-me"
-                    type="checkbox"
-                    className="h-4 w-4 text-gold focus:ring-gold border-slate-300 rounded cursor-pointer"
-                  />
-                  <label htmlFor="remember-me" className="ml-2 block text-xs text-slate-600 cursor-pointer">
-                    Remember me
-                  </label>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full mt-6 py-2.5 px-4 border border-transparent rounded-xl shadow-sm text-sm font-semibold text-white bg-gold hover:bg-gold-dim focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gold transition-all flex items-center justify-center group disabled:opacity-75 disabled:cursor-not-allowed"
-              >
-                {isLoading ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  <>
-                    <span>{isLogin ? 'Sign In' : 'Create Account'}</span>
-                    <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </>
-                )}
-              </button>
-            </motion.form>
-          </AnimatePresence>
-        </div>
-
-        <div className="mt-8 relative">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-slate-200" />
+          {/* Social / SSO Divider */}
+          <div className="relative pt-2 pb-1">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-[#E5E7EB]" />
+            </div>
+            <div className="relative flex justify-center text-[10px] font-medium uppercase tracking-wider">
+              <span className="px-3 bg-[#FDFBF7] text-[#666666]">Or Continue With</span>
+            </div>
           </div>
-          <div className="relative flex justify-center text-xs">
-            <span className="px-2 bg-surface-850 text-slate-500">
-              {isLogin ? 'New to dashboard?' : 'Already have an account?'}
-            </span>
-          </div>
-        </div>
 
-        <div className="mt-6 text-center">
           <button
             type="button"
-            onClick={toggleMode}
-            className="text-sm font-semibold text-gold hover:text-gold-dim transition-colors"
+            className="w-full bg-white border border-[#000000] hover:bg-slate-50 text-black font-bold py-2.5 px-6 rounded-lg transition-all uppercase tracking-wide text-[13px] flex items-center justify-center"
           >
-            {isLogin ? 'Create an account' : 'Sign in instead'}
+            SSO LOGIN
           </button>
+
+          {/* Optional Toggle Mode (Hidden UI to match image but kept for logic) */}
+          <div className="mt-8 text-center">
+            <button
+              type="button"
+              onClick={toggleMode}
+              className="text-xs font-bold text-slate-400 hover:text-[#FFA500] transition-colors"
+            >
+              {isLogin ? 'Switch to dynamic portal' : 'Access core system'}
+            </button>
+          </div>
+        </motion.div>
+
+        {/* Footer Credit */}
+        <div className="mt-auto pt-8 pb-4 text-[10px] text-slate-400 font-mono uppercase tracking-[0.2em]">
+          Powered by Intelligence Platform
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

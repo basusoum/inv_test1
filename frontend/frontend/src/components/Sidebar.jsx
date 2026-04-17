@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LayoutGrid, ShieldAlert, BarChart3, FileCheck } from 'lucide-react'
+import { LayoutGrid, ShieldAlert, BarChart3, FileCheck, Box } from 'lucide-react'
 import clsx from 'clsx'
 
 const NAV = [
@@ -25,14 +25,16 @@ export default function Sidebar({ activeTab, onTabChange, alertCount }) {
       onMouseLeave={() => setHovered(false)}
     >
       {/* Brand */}
-      <div className={clsx('flex items-center gap-3 flex-shrink-0', hovered ? 'h-16 px-4' : 'h-16 justify-center px-0')}>
-        {hovered && (
-          <div className="overflow-hidden whitespace-nowrap">
-            <h1 className="text-[16px] font-bold tracking-tight text-blue-600 leading-none">Inventory</h1>
-            <p className="text-[10px] text-slate-900 font-bold uppercase tracking-[0.15em] mt-1">
-              Intelligence
-            </p>
+      <div className={clsx('flex items-center gap-3 flex-shrink-0', hovered ? 'h-20 px-4' : 'h-16 justify-center px-0')}>
+        {hovered ? (
+          <div className="flex flex-col">
+            <img src="/genpact-logo.png" alt="Genpact" className="h-8 w-auto mb-1 object-contain" />
+            <div className="overflow-hidden whitespace-nowrap">
+              <h1 className="text-[14px] font-extrabold tracking-tight text-slate-900 leading-none">Inventory Intelligence</h1>
+            </div>
           </div>
+        ) : (
+          <Box className="w-6 h-6 text-blue-600" />
         )}
       </div>
 

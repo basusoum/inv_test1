@@ -210,7 +210,7 @@ export default function AlertRowDetail({ row, onClose }) {
           <div>
             <div className="font-mono text-[15px] font-bold text-slate-800 tracking-tight">{row.SKU}</div>
             <div className="text-[10px] text-slate-600 font-mono mt-0.5">
-              {row.Site} · W{row.Week_Index} · {row['Business Unit'] || ''}
+              {row.Site} ({row['Site Type'] || 'DC'}) · W{row.Week_Index} · {row['Business Unit'] || ''}
             </div>
           </div>
           <button
