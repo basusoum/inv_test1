@@ -7,13 +7,15 @@ export default function Auth({ onAuthenticated }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
+  const [persona, setPersona] = useState('sender'); // 'sender' or 'receiver'
+
   const handleSubmit = (e) => {
     e.preventDefault();
     setIsLoading(true);
     // Simulate authentication delay
     setTimeout(() => {
       setIsLoading(false);
-      onAuthenticated();
+      onAuthenticated({ name: 'Anshita', role: persona });
     }, 1500);
   };
 
@@ -49,12 +51,55 @@ export default function Auth({ onAuthenticated }) {
           className="w-full max-w-[380px] space-y-4"
         >
           {/* Logo Area */}
-          <div className="flex flex-col items-center mb-2">
-             <img src="/genpact-logo.png" alt="Genpact Logo" className="h-20 w-auto mb-2" />
-             <div className="space-y-1 text-center">
-                <h1 className="text-[26px] font-bold text-[#1A1A1A] tracking-tight leading-tight">Inventory Intelligence</h1>
-                <p className="text-[#666666] text-xs font-normal">Sign in to access your dashboard</p>
+          <div className="flex flex-col items-center mb-1">
+             <img src="/genpact-logo.png" alt="Genpact Logo" className="h-16 w-auto mb-1" />
+             <div className="space-y-0.5 text-center">
+                <h1 className="text-[24px] font-bold text-[#1A1A1A] tracking-tight leading-tight">Inventory Intelligence</h1>
+                <p className="text-[#666666] text-[11px] font-normal">Sign in to access your dashboard</p>
              </div>
+          </div>
+
+          {/* Persona Selection */}
+          <div className="grid grid-cols-2 gap-3 mb-4">
+            <button
+              onClick={() => setPersona('sender')}
+              className={`p-2 rounded-xl border-2 transition-all flex flex-col items-center gap-1.5 group ${
+                persona === 'sender' 
+                ? 'border-[#FFA500] bg-[#FFA500]/5' 
+                : 'border-slate-100 bg-white hover:border-slate-200'
+              }`}
+            >
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+                persona === 'sender' ? 'bg-[#FFA500] text-white' : 'bg-slate-100 text-slate-400 group-hover:bg-slate-200'
+              }`}>
+                <ArrowRight className="w-3.5 h-3.5 rotate-[-45deg]" />
+              </div>
+              <div className="text-center">
+                <p className={`text-[10px] font-bold uppercase tracking-wider ${persona === 'sender' ? 'text-slate-900' : 'text-slate-500'}`}>
+                  Alert Sender
+                </p>
+              </div>
+            </button>
+
+            <button
+              onClick={() => setPersona('receiver')}
+              className={`p-2 rounded-xl border-2 transition-all flex flex-col items-center gap-1.5 group ${
+                persona === 'receiver' 
+                ? 'border-[#FFA500] bg-[#FFA500]/5' 
+                : 'border-slate-100 bg-white hover:border-slate-200'
+              }`}
+            >
+              <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+                persona === 'receiver' ? 'bg-[#FFA500] text-white' : 'bg-slate-100 text-slate-400 group-hover:bg-slate-200'
+              }`}>
+                <ArrowRight className="w-3.5 h-3.5 rotate-[135deg]" />
+              </div>
+              <div className="text-center">
+                <p className={`text-[10px] font-bold uppercase tracking-wider ${persona === 'receiver' ? 'text-slate-900' : 'text-slate-500'}`}>
+                  Alert Receiver
+                </p>
+              </div>
+            </button>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3.5">

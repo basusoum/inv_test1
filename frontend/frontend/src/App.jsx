@@ -46,9 +46,21 @@ const DataPlaceholder = ({ title, icon: Icon, onSwitchToValidation }) => (
 );
 
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [user, setUser] = useState(null)
   const [activeTab, setActiveTab] = useState('validation')
   const [refreshTrigger, setRefreshTrigger] = useState(0)
+
+  const handleAuthenticated = (userData) => {
+    setUser(userData);
+    // If the persona is receiver, default to allocation tab and pre-load success state
+    if (userData.role === 'receiver') {
+      setActiveTab('allocation');
+      setValidationState(prev => ({
+        ...prev,
+        result: { status: 'success', message: 'Pre-loaded synthetic data' }
+      }));
+    }
+  }
 
   const triggerDataRefresh = () => {
     setRefreshTrigger(prev => prev + 1)
@@ -68,8 +80,8 @@ export default function App() {
     connectionMsg: ''
   });
 
-  if (!isAuthenticated) {
-    return <Auth onAuthenticated={() => setIsAuthenticated(true)} />
+  if (!user) {
+    return <Auth onAuthenticated={handleAuthenticated} />
   }
 
   return (
@@ -105,9 +117,18 @@ export default function App() {
         </div>
       ) : (
         <div className="min-h-screen flex">
-          <Sidebar activeTab={activeTab} onTabChange={setActiveTab} alertCount={derived?.totalAlerts} />
+          <Sidebar 
+            activeTab={activeTab} 
+            onTabChange={setActiveTab} 
+            alertCount={derived?.totalAlerts} 
+            userRole={user?.role}
+          />
           <main className="flex-1 ml-[68px] h-screen overflow-hidden flex flex-col relative" style={{ background: '#F8F9FA' }}>
-            <Header userName="Anshita" onSignOut={() => setIsAuthenticated(false)} />
+            <Header 
+              userName={user?.name || 'Anshita'} 
+              role={user?.role}
+              onSignOut={() => setUser(null)} 
+            />
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}
@@ -123,7 +144,7 @@ export default function App() {
                   <DataPlaceholder title="Allocation" icon={Database} onSwitchToValidation={() => setActiveTab('validation')} />
                 )}
                 {activeTab === 'alerts' && (
-                  validationState.result ? <AlertTable data={dcFlatData} /> : 
+                  validationState.result ? <AlertTable data={dcFlatData} userRole={user?.role} /> : 
                   <DataPlaceholder title="Alert Center" icon={AlertTriangle} onSwitchToValidation={() => setActiveTab('validation')} />
                 )}
                 {activeTab === 'dashboard' && (

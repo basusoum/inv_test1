@@ -9,8 +9,14 @@ const NAV = [
   { id: 'dashboard',  label: 'Analytics',        desc: 'Metrics & Trends',  icon: BarChart3 },
 ]
 
-export default function Sidebar({ activeTab, onTabChange, alertCount }) {
+export default function Sidebar({ activeTab, onTabChange, alertCount, userRole }) {
   const [hovered, setHovered] = useState(false)
+
+  // Filter navigation items based on role
+  const filteredNav = NAV.filter(item => {
+    if (userRole === 'receiver' && item.id === 'validation') return false;
+    return true;
+  });
 
   return (
     <aside
@@ -42,7 +48,7 @@ export default function Sidebar({ activeTab, onTabChange, alertCount }) {
 
       {/* Navigation */}
       <nav className="flex-1 flex flex-col justify-center gap-0.5">
-        {NAV.map(({ id, label, desc, icon: Icon }) => {
+        {filteredNav.map(({ id, label, desc, icon: Icon }) => {
           const isActive = activeTab === id
           const showBadge = id === 'alerts' && alertCount > 0
           return (

@@ -235,7 +235,7 @@ function ColumnToggleDropdown({ visibleCols, setVisibleCols, onClose }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
-export default function AlertTable({ data }) {
+export default function AlertTable({ data, userRole }) {
   // Top-level filters
   const [priFilter,       setPriFilter]       = useState('all')
   const [skuFilter,       setSkuFilter]       = useState('all')
@@ -670,57 +670,59 @@ export default function AlertTable({ data }) {
         )}
       </div>
 
-      {/* Send Communication Panel */}
-      <div className="panel-featured p-5 mb-4 stagger stagger-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
-              <Send className="w-3.5 h-3.5 text-blue-600" />
+      {/* Send Communication Panel (Restricted to Senders) */}
+      {userRole !== 'receiver' && (
+        <div className="panel-featured p-5 mb-4 stagger stagger-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
+                <Send className="w-3.5 h-3.5 text-blue-600" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Send Communication</h3>
+                <p className="text-[10px] text-slate-600 font-mono">Dispatch alerts via Power Automate integration</p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">Send Communication</h3>
-              <p className="text-[10px] text-slate-600 font-mono">Dispatch alerts via Power Automate integration</p>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => setSendMode('auto')}
+                  className={clsx(
+                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
+                    sendMode === 'auto' ? 'bg-green-100 text-green-600 ring-1 ring-sage/20' : 'text-slate-500 hover:text-slate-700'
+                  )}
+                >
+                  <Zap className="w-3 h-3" />
+                  Automatic
+                </button>
+                <button
+                  onClick={() => { setSendMode('manual'); setSelected(new Set()); }}
+                  className={clsx(
+                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
+                    sendMode === 'manual' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'
+                  )}
+                >
+                  <Radio className="w-3 h-3" />
+                  Manual
+                </button>
+              </div>
+              <button onClick={handleSend} className="btn-primary flex items-center gap-2 text-xs">
+                <Send className="w-3 h-3" />
+                {sendMode === 'auto' ? 'Dispatch All P1+P2' : `Send Selected (${selected.size})`}
+              </button>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setSendMode('auto')}
-                className={clsx(
-                  'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
-                  sendMode === 'auto' ? 'bg-green-100 text-green-600 ring-1 ring-sage/20' : 'text-slate-500 hover:text-slate-700'
-                )}
-              >
-                <Zap className="w-3 h-3" />
-                Automatic
-              </button>
-              <button
-                onClick={() => { setSendMode('manual'); setSelected(new Set()); }}
-                className={clsx(
-                  'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
-                  sendMode === 'manual' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'
-                )}
-              >
-                <Radio className="w-3 h-3" />
-                Manual
+          {sendMode === 'manual' && selected.size > 0 && (
+            <div className="mt-3 pt-3 border-t border-slate-200 flex items-center gap-2 text-xs text-slate-600">
+              <Radio className="w-3 h-3 text-blue-600" />
+              {selected.size} alert{selected.size !== 1 ? 's' : ''} selected
+              <button onClick={() => setSelected(new Set())} className="ml-2 text-slate-500 hover:text-slate-600 underline transition-colors">
+                Clear
               </button>
             </div>
-            <button onClick={handleSend} className="btn-primary flex items-center gap-2 text-xs">
-              <Send className="w-3 h-3" />
-              {sendMode === 'auto' ? 'Dispatch All P1+P2' : `Send Selected (${selected.size})`}
-            </button>
-          </div>
+          )}
         </div>
-        {sendMode === 'manual' && selected.size > 0 && (
-          <div className="mt-3 pt-3 border-t border-slate-200 flex items-center gap-2 text-xs text-slate-600">
-            <Radio className="w-3 h-3 text-blue-600" />
-            {selected.size} alert{selected.size !== 1 ? 's' : ''} selected
-            <button onClick={() => setSelected(new Set())} className="ml-2 text-slate-500 hover:text-slate-600 underline transition-colors">
-              Clear
-            </button>
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Filter Bar */}
       <div className="flex items-center gap-2.5 mb-3 flex-wrap stagger stagger-4">
