@@ -9,7 +9,7 @@ const NAV = [
   { id: 'dashboard',  label: 'Analytics',        desc: 'Metrics & Trends',  icon: BarChart3 },
 ]
 
-export default function Sidebar({ activeTab, onTabChange, alertCount, userRole }) {
+export default function Sidebar({ activeTab, onTabChange, alertCount, userRole, isProcessed }) {
   const [hovered, setHovered] = useState(false)
 
   // Filter navigation items based on role
@@ -51,14 +51,18 @@ export default function Sidebar({ activeTab, onTabChange, alertCount, userRole }
         {filteredNav.map(({ id, label, desc, icon: Icon }) => {
           const isActive = activeTab === id
           const showBadge = id === 'alerts' && alertCount > 0
+          const isDisabled = id !== 'validation' && !isProcessed
+
           return (
               <button
               key={id}
-              onClick={() => onTabChange(id)}
-              title={!hovered ? label : undefined}
+              onClick={() => !isDisabled && onTabChange(id)}
+              disabled={isDisabled}
+              title={!hovered ? label : (isDisabled ? 'Process data in Validation tab to unlock' : undefined)}
               className={clsx(
                 'relative flex items-center h-11 transition-all duration-200 group text-left',
-                isActive ? 'bg-blue-50/50' : 'hover:bg-slate-50'
+                isActive ? 'bg-blue-50/50' : 'hover:bg-slate-50',
+                isDisabled && 'opacity-30 cursor-not-allowed grayscale'
               )}
             >
               {/* Active left bar */}
@@ -87,7 +91,7 @@ export default function Sidebar({ activeTab, onTabChange, alertCount, userRole }
                 hovered ? 'opacity-100' : 'opacity-0'
               )}>
                 <div className={clsx(
-                  'text-[13px] font-semibold leading-tight',
+                  'text-[13px] font-semibold leading-tight flex items-center gap-2',
                   isActive ? 'text-slate-900' : 'text-slate-600 group-hover:text-slate-900'
                 )}>
                   {label}

@@ -117,6 +117,8 @@ export default function DataValidationTab({ validationState, setValidationState,
   } = validationState;
 
   const [loading, setLoading] = useState(false);
+  const [processLoading, setProcessLoading] = useState(false);
+  const [showRejectConfirm, setShowRejectConfirm] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
   const [expandedMetric, setExpandedMetric] = useState(null);
   const [showThresholds, setShowThresholds] = useState(false);
@@ -167,7 +169,7 @@ export default function DataValidationTab({ validationState, setValidationState,
     setResult(null);
 
     try {
-      const response = await fetch('http://127.0.0.1:8001/api/test_db_connection', {
+      const response = await fetch('http://localhost:8002/api/test_db_connection', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dbConfig),
@@ -203,7 +205,7 @@ export default function DataValidationTab({ validationState, setValidationState,
         }
         const formData = new FormData();
         formData.append('file', file);
-        response = await fetch('http://127.0.0.1:8001/api/validate', {
+        response = await fetch('http://localhost:8002/api/validate', {
           method: 'POST',
           body: formData,
         });
@@ -213,7 +215,7 @@ export default function DataValidationTab({ validationState, setValidationState,
           setLoading(false);
           return;
         }
-        response = await fetch('http://127.0.0.1:8001/api/validate_db', {
+        response = await fetch('http://localhost:8002/api/validate_db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(dbConfig),
@@ -223,6 +225,8 @@ export default function DataValidationTab({ validationState, setValidationState,
       const data = await response.json();
       if (data.status === 'success') {
         setResult(data);
+        // Reset processed flag when new validation is run
+        updateState({ processed: false });
         if (onValidationSuccess) onValidationSuccess();
       } else {
         setError(data.message || 'Validation failed');
@@ -232,6 +236,45 @@ export default function DataValidationTab({ validationState, setValidationState,
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleProcessData = async () => {
+    setProcessLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch('http://localhost:8002/api/process', {
+        method: 'POST',
+      });
+
+      const data = await response.json();
+      if (data.status === 'success') {
+        updateState({ processed: true });
+        if (onValidationSuccess) onValidationSuccess();
+      } else {
+        setError(data.message || 'Processing failed');
+      }
+    } catch (err) {
+      setError(err.message || 'Error processing data. Is the backend running?');
+    } finally {
+      setProcessLoading(false);
+    }
+  };
+
+  const handleReject = () => {
+    // Reset all validation-related state
+    setValidationState(prev => ({
+      ...prev,
+      result: null,
+      file: null,
+      processed: false,
+      error: null,
+      connectionStatus: null,
+      connectionMsg: ''
+    }));
+    setShowRejectConfirm(false);
+    setSelectedKPI(null);
+    setExpandedMetric(null);
   };
 
   const renderIcon = (msg) => {
@@ -248,7 +291,7 @@ export default function DataValidationTab({ validationState, setValidationState,
     <div className="flex flex-col pr-2 custom-scrollbar overflow-y-auto h-full">
       {/* Header Section */}
       <div className="mb-8">
-        <h2 className="text-3xl font-display font-bold text-[#0F172A] leading-relaxed pb-1 mb-2">Data Source Configuration</h2>
+        <h2 className="text-3xl font-bold text-[#0F172A] leading-normal pb-6 -mt-2 mb-2 overflow-visible">Data Source Configuration</h2>
         <p className="text-base text-slate-600">Connect a database or upload a file to run integrity checks and generate KPIs.</p>
       </div>
 
@@ -565,8 +608,8 @@ export default function DataValidationTab({ validationState, setValidationState,
                                             key={i}
                                             onClick={() => setCurrentPage(i + 1)}
                                             className={`w-8 h-8 rounded-lg text-xs font-bold transition-all ${currentPage === i + 1
-                                                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
-                                                : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
+                                              ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
+                                              : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
                                               }`}
                                           >
                                             {i + 1}
@@ -611,7 +654,7 @@ export default function DataValidationTab({ validationState, setValidationState,
                         <p className="text-sm text-slate-500 font-medium">Identifying rows where inventory balance or supply/demand formulas do not add up</p>
                       </div>
                     </div>
-                            {/* Summary Chips (Always Visible) */}
+                    {/* Summary Chips (Always Visible) */}
                     <div className="flex flex-wrap gap-2.5 mb-8">
                       {Object.entries(result.kpis['Data Consistency'].sub_metrics || {}).map(([rule, pct]) => (
                         <div key={rule} className="flex items-center gap-2.5 text-xs font-bold text-slate-600 bg-white px-4 py-2.5 rounded-2xl border border-slate-100 shadow-sm transition-all hover:bg-slate-50">
@@ -847,9 +890,9 @@ export default function DataValidationTab({ validationState, setValidationState,
                                   toggleMetric(key);
                                 }}
                                 className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-widest transition-all duration-300 hover:scale-[1.05] active:scale-[0.95] shadow-sm border ${status === 'High' ? 'bg-red-50 text-red-600 border-red-200 cursor-pointer hover:bg-red-100' :
-                                    status === 'Moderate' ? 'bg-amber-50 text-amber-600 border-amber-200 cursor-pointer hover:bg-amber-100' :
-                                      status === 'Low' ? 'bg-emerald-50 text-emerald-600 border-emerald-200 cursor-pointer hover:bg-emerald-100' :
-                                        'bg-slate-50 text-slate-400 border-slate-200 cursor-default'
+                                  status === 'Moderate' ? 'bg-amber-50 text-amber-600 border-amber-200 cursor-pointer hover:bg-amber-100' :
+                                    status === 'Low' ? 'bg-emerald-50 text-emerald-600 border-emerald-200 cursor-pointer hover:bg-emerald-100' :
+                                      'bg-slate-50 text-slate-400 border-slate-200 cursor-default'
                                   }`}>
                                 {status}
                               </button>
@@ -924,6 +967,91 @@ export default function DataValidationTab({ validationState, setValidationState,
                         <p className="text-slate-400 font-medium">No validation messages found.</p>
                       </div>
                     )}
+                  </div>
+
+                  {/* Flow Button Section */}
+                  <div className="mt-auto pt-10 border-t border-slate-100/50">
+                    <div className="flex items-center justify-between gap-8">
+                      <div className="flex-1">
+                        <h4 className="text-sm font-bold text-[#0F172A] mb-1">Final Integrity Check Passed</h4>
+                        <p className="text-[11px] text-slate-500 leading-relaxed max-w-md">
+                          The system has analyzed the data consistency, completeness and variability. You can now process this dataset to calculate inventory projections and unlock all dashboard views.
+                        </p>
+                      </div>
+                      <button
+                        onClick={handleProcessData}
+                        disabled={processLoading || validationState.processed}
+                        className={`group relative overflow-hidden px-8 py-4 rounded-2xl font-bold text-sm transition-all duration-300 min-w-[240px] flex items-center justify-center gap-3 ${validationState.processed
+                          ? 'bg-emerald-50 text-emerald-600 border border-emerald-100 cursor-default'
+                          : processLoading
+                            ? 'bg-slate-100 text-slate-400 cursor-wait'
+                            : 'bg-[#0F172A] text-white hover:bg-black hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-black/10'
+                          }`}
+                      >
+                        {processLoading ? (
+                          <>
+                            <div className="w-4 h-4 border-2 border-slate-300 border-t-white rounded-full animate-spin"></div>
+                            <span>Processing...</span>
+                          </>
+                        ) : validationState.processed ? (
+                          <>
+                            <CheckCircle2 className="w-5 h-5" />
+                            <span>Data Processed</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Process & Proceed</span>
+                            <div className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center group-hover:translate-x-1 transition-transform">
+                              <ChevronRight className="w-3 h-3 text-white" />
+                            </div>
+                          </>
+                        )}
+
+                        {/* Shimmer effect */}
+                        {!validationState.processed && !processLoading && (
+                          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:animate-shimmer" />
+                        )}
+                      </button>
+
+                      <div className="flex items-center gap-2">
+                        <AnimatePresence mode="wait">
+                          {showRejectConfirm ? (
+                            <motion.div
+                              key="confirm"
+                              initial={{ opacity: 0, x: 10 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              exit={{ opacity: 0, x: 10 }}
+                              className="flex items-center gap-2"
+                            >
+                              <button
+                                onClick={handleReject}
+                                className="px-5 py-3.5 bg-red-500 text-white rounded-2xl text-xs font-bold hover:bg-red-600 transition-colors shadow-lg shadow-red-500/20"
+                              >
+                                Yes, Discard
+                              </button>
+                              <button
+                                onClick={() => setShowRejectConfirm(false)}
+                                className="px-5 py-3.5 bg-slate-100 text-slate-600 rounded-2xl text-xs font-bold hover:bg-slate-200 transition-colors"
+                              >
+                                Cancel
+                              </button>
+                            </motion.div>
+                          ) : (
+                            <motion.button
+                              key="reject"
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              onClick={() => setShowRejectConfirm(true)}
+                              className="px-6 py-4 rounded-2xl font-bold text-xs text-slate-500 hover:text-red-500 hover:bg-red-50 transition-all flex items-center gap-2 group"
+                            >
+                              <XCircle className="w-4 h-4 text-slate-300 group-hover:text-red-400 transition-colors" />
+                              <span>Reject & Reset</span>
+                            </motion.button>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

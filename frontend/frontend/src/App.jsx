@@ -57,6 +57,7 @@ export default function App() {
       setActiveTab('allocation');
       setValidationState(prev => ({
         ...prev,
+        processed: true,
         result: { status: 'success', message: 'Pre-loaded synthetic data' }
       }));
     }
@@ -75,6 +76,7 @@ export default function App() {
       db_type: 'oracle', host: '', port: '', database: '', username: '', password: '', query: ''
     },
     result: null,
+    processed: false,
     error: null,
     connectionStatus: null,
     connectionMsg: ''
@@ -122,6 +124,7 @@ export default function App() {
             onTabChange={setActiveTab} 
             alertCount={derived?.totalAlerts} 
             userRole={user?.role}
+            isProcessed={validationState.processed}
           />
           <main className="flex-1 ml-[68px] h-screen overflow-hidden flex flex-col relative" style={{ background: '#F8F9FA' }}>
             <Header 
@@ -140,15 +143,15 @@ export default function App() {
                 className="px-7 pb-7 pt-20 flex-1 flex flex-col min-h-0"
               >
                 {activeTab === 'allocation' && (
-                  validationState.result ? <AllocationTable data={pivotData} /> : 
+                  validationState.processed ? <AllocationTable data={pivotData} /> : 
                   <DataPlaceholder title="Allocation" icon={Database} onSwitchToValidation={() => setActiveTab('validation')} />
                 )}
                 {activeTab === 'alerts' && (
-                  validationState.result ? <AlertTable data={dcFlatData} userRole={user?.role} /> : 
+                  validationState.processed ? <AlertTable data={dcFlatData} userRole={user?.role} /> : 
                   <DataPlaceholder title="Alert Center" icon={AlertTriangle} onSwitchToValidation={() => setActiveTab('validation')} />
                 )}
                 {activeTab === 'dashboard' && (
-                  validationState.result ? <AnalyticsTab data={flatData} derived={derived} /> : 
+                  validationState.processed ? <AnalyticsTab data={flatData} derived={derived} /> : 
                   <DataPlaceholder title="Analytics" icon={BarChart3} onSwitchToValidation={() => setActiveTab('validation')} />
                 )}
                 {activeTab === 'validation' && (

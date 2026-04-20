@@ -3,7 +3,7 @@ Recommendation Agent — FastAPI server powered by Google Gemini (google-genai S
 Provides intelligent, context-aware inventory action recommendations for planners.
 
 Run with:
-    python -m uvicorn recommendation_agent:app --port 8000
+    python recommendation_agent.py
 """
 
 import os
@@ -29,6 +29,9 @@ from inventory_projection_poc import run_mass_projection, sync_to_frontend
 
 load_dotenv()
 
+# ── Global State (Simplification for Demo) ────────────────────────────────────
+LAST_VALIDATED_DF = None
+
 # ── Gemini client setup ────────────────────────────────────────────────────────
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 _api_key = os.getenv("GOOGLE_API_KEY")
@@ -46,7 +49,11 @@ app = FastAPI(title="Inventory Recommendation Agent", version="3.0.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174"],
+    allow_origins=[
+        "http://localhost:5173", "http://127.0.0.1:5173",
+        "http://localhost:5174", "http://127.0.0.1:5174",
+        "http://localhost:3000", "http://127.0.0.1:3000"
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -257,15 +264,15 @@ async def validate_file_endpoint(file: UploadFile = File(...)):
         validation_results = validate_data(df)
         kpi_results = calculate_kpis(df)
         
-        # 🔹 Run the full projection pipeline and sync to frontend
-        print("[backend] Triggering projection pipeline for uploaded file...")
-        run_mass_projection(df)
-        sync_to_frontend()
+        # 🔹 Store the dataframe for manual processing later
+        global LAST_VALIDATED_DF
+        LAST_VALIDATED_DF = df
+        print(f"[backend] Stored {len(df)} rows for manual processing.")
         
         return sanitize_data({
             "status": "success",
             "validation": validation_results,
-            "pipeline_success": True,
+            "pipeline_success": False, # Changed to false as processing isn't done yet
             **kpi_results
         })
     except Exception as e:
@@ -292,17 +299,32 @@ async def validate_db_endpoint(payload: DBConnectionPayload):
         validation_results = validate_data(df)
         kpi_results = calculate_kpis(df)
         
-        # 🔹 Run the full projection pipeline and sync to frontend
-        print("[backend] Triggering projection pipeline for DB query...")
-        run_mass_projection(df)
-        sync_to_frontend()
+        # 🔹 Store the dataframe for manual processing later
+        global LAST_VALIDATED_DF
+        LAST_VALIDATED_DF = df
+        print(f"[backend] Stored {len(df)} rows from DB for manual processing.")
         
         return sanitize_data({
             "status": "success",
             "validation": validation_results,
-            "pipeline_success": True,
+            "pipeline_success": False, # Changed to false as processing isn't done yet
             **kpi_results
         })
+    except Exception as e:
+        traceback.print_exc()
+        return {"status": "error", "message": str(e)}
+
+@app.post("/api/process")
+async def process_data_endpoint():
+    global LAST_VALIDATED_DF
+    if LAST_VALIDATED_DF is None:
+        return {"status": "error", "message": "No validated data found. Please run validation first."}
+    
+    try:
+        print("[backend] Manually triggering projection pipeline...")
+        run_mass_projection(LAST_VALIDATED_DF)
+        sync_to_frontend()
+        return {"status": "success", "message": "Data processed successfully and synced to dashboard."}
     except Exception as e:
         traceback.print_exc()
         return {"status": "error", "message": str(e)}
@@ -361,3 +383,8 @@ async def download_csv(payload: DownloadPayload):
 @app.get("/health")
 async def health():
     return {"status": "ok", "model": GEMINI_MODEL, "provider": "google-gemini"}
+
+if __name__ == "__main__":
+    import uvicorn
+    # Binding to 0.0.0.0 ensures reachability via both localhost and 127.0.0.1
+    uvicorn.run("recommendation_agent:app", host="0.0.0.0", port=8002, reload=True)

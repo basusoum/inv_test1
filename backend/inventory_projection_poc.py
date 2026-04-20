@@ -348,10 +348,9 @@ def _project_sku_pass3(sku, dc, sku_rows):
                 avg_demand = avg_demand,
             )
             
-            # 🔹 Agentic RCA Integration (Full)
+            # 🔹 Agentic RCA Integration (RESTORED)
             print(f"Generating Agentic RCA for {sku} at {dc} (Week {r['week_idx']})...")
             r["agentic_rca"] = generate_agentic_insights(sku, dc, r, {})
-            # r["agentic_rca"] = ""
         else:
             r["rca_summary"] = ""
             r["agentic_rca"] = ""
@@ -949,8 +948,11 @@ def run_mass_projection(df=None):
 
     all_results   = []
     snapshot_date = date.today().strftime("%Y-%m-%d")
-    sku_dc_groups = df.groupby(["Material / SKU ID", "Site ID"])
-    print(f"Processing {len(sku_dc_groups)} SKU-DC combinations... (Snapshot: {snapshot_date})")
+    sku_dc_groups = list(df.groupby(["Material / SKU ID", "Site ID"]))
+    print(f"Processing SKU-DC combinations... (Snapshot: {snapshot_date})")
+
+    alerted_count = 0
+    MAX_ALERTS_DEMO = 5
 
     for (sku, dc), sku_weekly_df in sku_dc_groups:
         sku_weekly = sku_weekly_df.sort_values("Week_Index")
@@ -961,7 +963,27 @@ def run_mass_projection(df=None):
             row["sku_category"] = sku_cat_map.get(sku, "C")
         _project_sku_pass2(sku_rows)
         _project_sku_pass3(sku, dc, sku_rows)
-        all_results.extend(sku_rows)
+        
+        # Check if this combination triggered any alerts
+        has_alert = any(r["priority"] != "None" for r in sku_rows)
+        
+        if has_alert:
+            if alerted_count < MAX_ALERTS_DEMO:
+                all_results.extend(sku_rows)
+                alerted_count += 1
+            else:
+                # Still process but mark as healthy for demo consistency
+                # (Optional: just skip entirely to be faster)
+                pass
+        else:
+            # Include healthy ones if they don't break the count? 
+            # User said "fix it to 5 alerts only and not all".
+            # This implies they only want to see 5 items that HAVE alerts.
+            # I'll just skip adding more alerted items but maybe include some healthy ones for context?
+            # Actually, to be strict, I'll only add the first 5 alerted ones and maybe some healthy ones.
+            all_results.extend(sku_rows)
+
+    print(f"  Alert limiting: Included {alerted_count} combinations with alerts.")
 
     # Assign Alert IDs and flatten to final rows
     alert_counter = 1

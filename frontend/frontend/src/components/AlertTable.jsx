@@ -29,13 +29,13 @@ const ALERT_TYPE_STYLE = {
 }
 
 const ALL_COLS = [
-  { key: 'Priority',       label: 'Priority',   filterable: true  },
-  { key: 'Priority_Score', label: 'Score',       mono: true        },
-  { key: 'Alert_ID',       label: 'Alert ID',    mono: true        },
+  { key: 'Priority',       label: 'Priority',   filterable: true, narrow: true  },
+  { key: 'Priority_Score', label: 'Score',       mono: true, narrow: true        },
+  { key: 'Alert_ID',       label: 'Alert ID',    mono: true, narrow: true        },
   { key: 'SKU',            label: 'SKU',         bold: true, filterable: true },
   { key: 'Site',           label: 'Site',        filterable: true  },
   { key: 'Site Type',      label: 'Site Type',   filterable: true  },
-  { key: 'Week_Index',     label: 'Week',        mono: true, filterable: true },
+  { key: 'Week_Index',     label: 'Week',        mono: true, filterable: true, narrow: true },
   { key: 'Alert',          label: 'Alert',       filterable: true  },
   { key: 'Alert Type',     label: 'Type',        filterable: true  },
   { key: 'Shortage',       label: 'Shortage',    mono: true        },
@@ -44,14 +44,13 @@ const ALL_COLS = [
   { key: 'ESTN%',          label: 'ESTN%',       mono: true        },
   { key: 'Out of stock Value($)', label: 'Out of Stock Value ($)', mono: true, wide: true },
   { key: 'Excess and over($)',   label: 'Excess and Over ($)',   mono: true, wide: true },
+  { key: 'Agentic_RCA',          label: 'Root Cause Analysis',   ultraWide: true, filterable: true },
   { key: '_trend',         label: 'Trend',       mono: true, computed: true },
-  { key: 'Agentic_RCA',    label: 'Root Cause Analysis/AI Insights', wide: true        },
 ]
 
 const DEFAULT_VISIBLE = new Set([
   'Priority', 'Priority_Score', 'Alert_ID', 'SKU', 'Site', 'Site Type',
-  'Week_Index', 'Alert', 'Alert Type', 'Shortage', 'Excess', 'Out of stock Value($)', 'Excess and over($)', 
-  'Agentic_RCA',
+  'Week_Index', 'Alert', 'Alert Type', 'Shortage', 'Excess', 'Out of stock Value($)', 'Excess and over($)', 'Agentic_RCA'
 ])
 
 const PAGE_SIZES = [25, 50, 100]
@@ -429,6 +428,7 @@ export default function AlertTable({ data, userRole }) {
       const autoIds = enrichedAlerts
         .filter(a => (a.Priority === 'P1' || a.Priority === 'P2') && !dispatchedIds.has(a.Alert_ID))
         .map(a => a.Alert_ID)
+        .slice(0, 5)
       
       if (autoIds.length > 0) {
         setToastMsg('Dispatching P1 + P2 alerts...')
@@ -613,16 +613,6 @@ export default function AlertTable({ data, userRole }) {
         return <span className={clsx('font-mono text-[11px] font-semibold', c)}>{arrow} {str}</span>
       }
 
-      case 'RCA_Summary':
-        return val
-          ? <span className="text-[11px] text-slate-900 font-medium leading-relaxed line-clamp-2">{val}</span>
-          : <span className="text-slate-400">—</span>
-
-      case 'Agentic_RCA':
-        return val
-          ? <span className="text-[11px] text-slate-900 font-medium leading-relaxed line-clamp-3">{val}</span>
-          : <span className="text-slate-400">—</span>
-
       default:
         return val ? <span className="text-slate-900 font-medium">{val}</span> : <span className="text-slate-400">—</span>
     }
@@ -761,10 +751,21 @@ export default function AlertTable({ data, userRole }) {
           <option value="all">All Weeks</option>
           {weeks.map(w => <option key={w} value={String(w)}>Week {w}</option>)}
         </select>
+        
+        {selected.size > 0 && (
+          <button
+            onClick={() => setSelected(new Set())}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-red-500 hover:bg-red-600 shadow-md shadow-red-500/20 transition-all scale-in-center animate-fade-in ml-auto"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Clear Selection ({selected.size})</span>
+          </button>
+        )}
+
         {(activeTopFilterCount > 0 || activeColFilterCount > 0) && (
           <button
             onClick={() => { resetTopFilters(); clearAllColFilters() }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-500 bg-red-50 border border-red-200 hover:bg-red-100/50 transition-colors ml-1"
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-500 bg-red-50 border border-red-200 hover:bg-red-100/50 transition-colors ${selected.size === 0 ? 'ml-1' : 'ml-2'}`}
           >
             Clear Filters
           </button>
@@ -866,24 +867,40 @@ export default function AlertTable({ data, userRole }) {
             <thead className="sticky top-0 z-20" style={{ background: '#f1f5f9' }}>
               <tr className="border-b border-slate-200">
                 {sendMode === 'manual' && (
-                  <th className="w-10 px-3 py-3 border-b border-slate-200">
-                    <input
-                      type="checkbox"
-                      checked={selected.size === paged.length && paged.length > 0}
-                      onChange={() => {
-                        if (selected.size === paged.length) setSelected(new Set())
-                        else setSelected(new Set(paged.map(a => a.Alert_ID)))
-                      }}
-                      className="w-3.5 h-3.5 rounded border-slate-300 bg-white"
-                      style={{ accentColor: '#c8a669' }}
-                    />
+                  <th className="w-20 px-3 py-3 border-b border-slate-200">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selected.size === paged.length && paged.length > 0}
+                        onChange={() => {
+                          if (selected.size === paged.length) setSelected(new Set())
+                          else setSelected(new Set(paged.map(a => a.Alert_ID)))
+                        }}
+                        className="w-3.5 h-3.5 rounded border-slate-300 bg-white cursor-pointer"
+                        style={{ accentColor: '#c8a669' }}
+                      />
+                      {selected.size > 0 && (
+                        <button
+                          onClick={() => setSelected(new Set())}
+                          className="text-[9px] font-mono font-bold text-red-500 hover:text-red-600 transition-colors cursor-pointer whitespace-nowrap"
+                          title="Clear all selections"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
                   </th>
                 )}
                 {activeCols.map(col => {
                   const isSorted   = sortField === col.key
                   const hasFilter  = !!colFilters[col.key]
                   return (
-                    <th key={col.key} className={clsx('px-3 py-3 text-left select-none whitespace-nowrap border-b border-slate-200', col.wide && 'min-w-[140px]')}>
+                    <th key={col.key} className={clsx(
+                      'px-3 py-3 text-left select-none border-b border-slate-200 transition-all',
+                      col.narrow && 'w-16 whitespace-nowrap',
+                      col.wide && 'min-w-[150px] whitespace-nowrap',
+                      col.ultraWide && 'min-w-[400px] max-w-[500px] whitespace-normal'
+                    )}>
                       <div className="flex items-center gap-1.5">
                         <span
                           onClick={() => handleSort(col.key)}
@@ -944,7 +961,12 @@ export default function AlertTable({ data, userRole }) {
                     </td>
                   )}
                   {activeCols.map(col => (
-                    <td key={col.key} className={clsx('px-3 py-2.5 text-slate-900', col.wide && 'max-w-[260px]')}>
+                    <td key={col.key} className={clsx(
+                      'px-3 py-2.5 text-slate-900 transition-all align-top',
+                      col.narrow && 'whitespace-nowrap',
+                      col.wide && 'max-w-[280px] whitespace-nowrap text-ellipsis overflow-hidden',
+                      col.ultraWide && 'min-w-[400px] max-w-[500px] whitespace-normal leading-relaxed text-[11px]'
+                    )}>
                       {renderCell(col, row)}
                     </td>
                   ))}
