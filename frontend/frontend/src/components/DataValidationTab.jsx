@@ -169,7 +169,7 @@ export default function DataValidationTab({ validationState, setValidationState,
     setResult(null);
 
     try {
-      const response = await fetch('http://localhost:8002/api/test_db_connection', {
+      const response = await fetch('http://127.0.0.1:8002/api/test_db_connection', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dbConfig),
@@ -205,7 +205,7 @@ export default function DataValidationTab({ validationState, setValidationState,
         }
         const formData = new FormData();
         formData.append('file', file);
-        response = await fetch('http://localhost:8002/api/validate', {
+        response = await fetch('http://127.0.0.1:8002/api/validate', {
           method: 'POST',
           body: formData,
         });
@@ -215,7 +215,7 @@ export default function DataValidationTab({ validationState, setValidationState,
           setLoading(false);
           return;
         }
-        response = await fetch('http://localhost:8002/api/validate_db', {
+        response = await fetch('http://127.0.0.1:8002/api/validate_db', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(dbConfig),
@@ -243,7 +243,7 @@ export default function DataValidationTab({ validationState, setValidationState,
     setError(null);
 
     try {
-      const response = await fetch('http://localhost:8002/api/process', {
+      const response = await fetch('http://127.0.0.1:8002/api/process', {
         method: 'POST',
       });
 

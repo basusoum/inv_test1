@@ -87,20 +87,78 @@ function SkuDropdown({ skuList, selectedSku, onSelectSku }) {
   )
 }
 
-function DCDropdown({ dcList, selectedDC, onSelectDC }) {
+function DCDropdown({ dcList, selectedDC, onSelectDC, isFactory }) {
   const [isOpen, setIsOpen] = useState(false)
-  const selected = dcList.find(d => d.id === selectedDC)
-  const label = selectedDC === 'all' ? 'All DCs' : (selected ? `${selected.id} – ${selected.city}` : 'All DCs')
+  const [pendingDC, setPendingDC] = useState(selectedDC)
+
+  // Sync pending state when dropdown opens
+  useEffect(() => {
+    if (isOpen) setPendingDC(selectedDC)
+  }, [isOpen, selectedDC])
+  
+  const isAllSelected = selectedDC === 'all'
+  const selectedArray = Array.isArray(selectedDC) ? selectedDC : (isAllSelected ? [] : [selectedDC])
+  
+  const isPendingAll = pendingDC === 'all'
+  const pendingArray = Array.isArray(pendingDC) ? pendingDC : (isPendingAll ? [] : [pendingDC])
+
+  let label = 'All DCs'
+  if (!isAllSelected) {
+    if (selectedArray.length === 1) {
+      const s = dcList.find(d => d.id === selectedArray[0])
+      label = s ? `${s.id} – ${s.city}` : selectedArray[0]
+    } else if (selectedArray.length > 1) {
+      label = `${selectedArray.length} Selected`
+    }
+  }
+
+  const handleToggle = (id) => {
+    if (!isFactory) {
+      onSelectDC(id)
+      setIsOpen(false)
+      return
+    }
+
+    if (id === 'all') {
+      setPendingDC('all')
+      return
+    }
+
+    let next
+    if (isPendingAll) {
+      next = [id]
+    } else {
+      next = pendingArray.includes(id)
+        ? pendingArray.filter(x => x !== id)
+        : [...pendingArray, id]
+    }
+    
+    if (next.length === 0 || next.length === dcList.length) {
+      setPendingDC('all')
+    } else {
+      setPendingDC(next)
+    }
+  }
+
+  const handleApply = () => {
+    onSelectDC(pendingDC)
+    setIsOpen(false)
+  }
 
   return (
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between bg-slate-900/60 border border-amber-700/40 hover:border-amber-500/60 px-3 py-1.5 rounded-lg transition-all"
+        className={clsx(
+          "w-full flex items-center justify-between bg-slate-900/60 border px-3 py-1.5 rounded-lg transition-all",
+          !isAllSelected ? "border-amber-500/60 shadow-[0_0_10px_rgba(245,158,11,0.1)]" : "border-amber-700/40 hover:border-amber-500/60"
+        )}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <MapPin className="w-3 h-3 text-amber-400 flex-shrink-0" />
-          <span className="text-[10px] font-bold text-white tracking-tight truncate">{label}</span>
+          <MapPin className={clsx("w-3 h-3 flex-shrink-0", !isAllSelected ? "text-amber-400" : "text-amber-400/50")} />
+          <span className={clsx("text-[10px] font-bold tracking-tight truncate", !isAllSelected ? "text-white" : "text-white/60")}>
+            {label}
+          </span>
         </div>
         <ChevronRight className={clsx("w-3 h-3 text-slate-600 transition-transform flex-shrink-0", isOpen && "rotate-90")} />
       </button>
@@ -113,33 +171,59 @@ function DCDropdown({ dcList, selectedDC, onSelectDC }) {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="absolute left-0 right-0 top-full mt-2 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-[200px] overflow-y-auto custom-scrollbar"
+              className="absolute left-0 right-0 top-full mt-2 bg-slate-800 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 flex flex-col"
             >
-              <button
-                onClick={() => { onSelectDC('all'); setIsOpen(false) }}
-                className={clsx(
-                  "w-full flex items-center gap-2 px-4 py-2.5 text-[10px] font-bold hover:bg-amber-600/10 transition-colors border-b border-white/5",
-                  selectedDC === 'all' ? "text-amber-400 bg-amber-600/5" : "text-slate-400/80"
-                )}
-              >
-                <MapPin className="w-3 h-3 opacity-60" />
-                <span>All DCs</span>
-                <span className="ml-auto text-[9px] font-mono opacity-40">{dcList.length} total</span>
-              </button>
-              {dcList.map((dc) => (
+              <div className="max-h-[250px] overflow-y-auto custom-scrollbar">
                 <button
-                  key={dc.id}
-                  onClick={() => { onSelectDC(dc.id); setIsOpen(false) }}
+                  onClick={() => handleToggle('all')}
                   className={clsx(
                     "w-full flex items-center gap-2 px-4 py-2.5 text-[10px] font-bold hover:bg-amber-600/10 transition-colors border-b border-white/5",
-                    selectedDC === dc.id ? "text-amber-400 bg-amber-600/5" : "text-slate-400/80"
+                    isPendingAll ? "text-amber-400 bg-amber-600/5" : "text-slate-400/80"
                   )}
                 >
-                  <div className={clsx("w-1.5 h-1.5 rounded-full flex-shrink-0", selectedDC === dc.id ? "bg-amber-400" : "bg-slate-600")} />
-                  <span className="font-black">{dc.id}</span>
-                  <span className="text-slate-500 truncate">{dc.city}</span>
+                  <div className={clsx("w-3 h-3 rounded-md border flex items-center justify-center transition-colors", isPendingAll ? "bg-amber-500 border-amber-500" : "border-slate-600")}>
+                    {isPendingAll && <CheckCircle className="w-2.5 h-2.5 text-slate-900" />}
+                  </div>
+                  <span>All DCs</span>
                 </button>
-              ))}
+                
+                {dcList.map((dc) => {
+                  const isSelected = pendingArray.includes(dc.id)
+                  return (
+                    <button
+                      key={dc.id}
+                      onClick={() => handleToggle(dc.id)}
+                      className={clsx(
+                        "w-full flex items-center gap-2 px-4 py-2 text-[10px] font-bold hover:bg-amber-600/10 transition-colors border-b border-white/5",
+                        isSelected ? "text-amber-400 bg-amber-600/5" : "text-slate-400/80"
+                      )}
+                    >
+                      <div className={clsx(
+                        "w-3 h-3 rounded-md border flex items-center justify-center transition-colors flex-shrink-0",
+                        isSelected ? "bg-amber-500 border-amber-500" : "border-slate-600"
+                      )}>
+                        {isSelected && <CheckCircle className="w-2.5 h-2.5 text-slate-900" />}
+                      </div>
+                      <span className="font-black">{dc.id}</span>
+                      <span className="text-slate-500 truncate">{dc.city}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {isFactory && (
+                <div className="p-3 bg-slate-900/50 border-t border-slate-700 flex justify-between items-center gap-3">
+                  <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest pl-1">
+                    {isPendingAll ? "All selected" : `${pendingArray.length} selected`}
+                  </span>
+                  <button
+                    onClick={handleApply}
+                    className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-900 text-[10px] font-black rounded-lg transition-all shadow-lg active:scale-95"
+                  >
+                    Apply selection
+                  </button>
+                </div>
+              )}
             </motion.div>
           </>
         )}
@@ -148,7 +232,7 @@ function DCDropdown({ dcList, selectedDC, onSelectDC }) {
   )
 }
 
-function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose, skuList, selectedSku, onSelectSku, selectedDC, onSelectDC, dcSites }) {
+function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose, skuList, selectedSku, onSelectSku, selectedDC, onSelectDC, dcSites, onSwitchNode }) {
   const isFactory = node.type === 'Factory'
   const [isOpen, setIsOpen] = useState(false)
   const dateStr = activeWeek?.weekDate || `Week ${activeWeek?.weekIndex}`
@@ -156,26 +240,58 @@ function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose, skuL
   return (
     <div className="bg-slate-800/40 rounded-lg border border-white/5 p-2 space-y-1.5 shadow-xl">
       <div className="flex items-start justify-between">
-        <div className="flex items-center gap-2">
-          <div className={clsx("w-8 h-8 rounded-lg flex items-center justify-center border", isFactory ? "bg-amber-500/10 border-amber-500/20" : "bg-blue-500/10 border-blue-500/20")}>
-            {isFactory ? <Building2 className="w-4 h-4 text-amber-400" /> : <Warehouse className="w-4 h-4 text-blue-400" />}
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className={clsx("w-10 h-10 rounded-xl flex items-center justify-center border flex-shrink-0", isFactory ? "bg-amber-500/10 border-amber-500/20" : "bg-blue-500/10 border-blue-500/20")}>
+            {isFactory ? <Building2 className="w-5 h-5 text-amber-400" /> : <Warehouse className="w-5 h-5 text-blue-400" />}
           </div>
-          <div>
-            <h3 className="text-[12px] font-black text-white tracking-tight leading-none">{node.label || node.city}</h3>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[15px] font-bold text-white tracking-tight leading-none truncate">{node.label || node.city}</h3>
+              <button
+                onClick={onClose}
+                className="p-1 rounded-md hover:bg-white/10 text-slate-500 hover:text-white transition-all transform active:scale-95"
+                title="Clear Selection"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className={clsx("px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase tracking-widest border", isFactory ? "bg-amber-500/20 text-amber-400 border-amber-500/30" : "bg-purple-500/20 text-purple-400 border-purple-500/30")}>
+              <span className={clsx("px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest border", isFactory ? "bg-amber-500/20 text-amber-400 border-amber-500/30" : "bg-purple-500/20 text-purple-400 border-purple-500/30")}>
                 {node.type}
               </span>
-              <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tighter">{node.id}</span>
+              <div 
+                className="flex items-center gap-1 group cursor-pointer" 
+                onClick={onClose}
+                title="Clear Selection"
+              >
+                <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tighter group-hover:text-blue-400 transition-colors uppercase tracking-tight">{node.id}</span>
+                <X className="w-2 h-2 text-slate-600 group-hover:text-red-400 transition-colors" />
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* DC Dropdown — only for Factory */}
-      {isFactory && (
-        <DCDropdown dcList={dcSites} selectedDC={selectedDC} onSelectDC={onSelectDC} />
-      )}
+      {/* DC Dropdown — Show for Factory or DC to allow quick switching/filtering */}
+      <div className="flex items-center gap-1.5">
+        <div className="flex-1 min-w-0">
+          <DCDropdown 
+            dcList={dcSites} 
+            selectedDC={isFactory ? selectedDC : node.id} 
+            onSelectDC={isFactory ? onSelectDC : onSwitchNode} 
+            isFactory={isFactory}
+          />
+        </div>
+        {(isFactory ? selectedDC !== 'all' : true) && (
+          <button
+            onClick={() => isFactory ? onSelectDC('all') : onClose()}
+            className="p-1.5 flex items-center justify-center bg-slate-900/60 border border-slate-700/50 hover:border-red-500/50 rounded-lg transition-all text-slate-500 hover:text-red-400 group"
+            title="Clear Selection"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
 
       {/* SKU + Week Dropdowns — side by side */}
       <div className="flex gap-1.5">
@@ -230,7 +346,7 @@ function SelectionCard({ node, activeWeek, allWeeks, onSelectWeek, onClose, skuL
   )
 }
 
-function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, onSelectWeek, skuList, selectedSku, onSelectSku, selectedDC, onSelectDC, dcSites }) {
+function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, onSelectWeek, skuList, selectedSku, onSelectSku, selectedDC, onSelectDC, dcSites, onSwitchNode }) {
   const wk = weekData.find(w => w.weekIndex === activeWeekIndex) || weekData[0]
   const activeWeek = allWeeks.find(w => w.weekIndex === activeWeekIndex)
   const meta = wk ? STATUS_META[wk.status] : STATUS_META.healthy
@@ -238,89 +354,92 @@ function NodeDetailPane({ node, weekData, activeWeekIndex, onClose, allWeeks, on
 
 
   return (
-    <div className="flex flex-col h-full bg-[#0f172a] p-2.5 space-y-2 overflow-hidden">
-      <SelectionCard
-        node={node}
-        activeWeek={activeWeek}
-        allWeeks={allWeeks}
-        onSelectWeek={onSelectWeek}
-        onClose={onClose}
-        skuList={skuList}
-        selectedSku={selectedSku}
-        onSelectSku={onSelectSku}
-        selectedDC={selectedDC}
-        onSelectDC={onSelectDC}
-        dcSites={dcSites}
-      />
+    <div className="flex-1 flex flex-col min-h-0 bg-[#0f172a] p-2.5 space-y-2">
+      <div className="flex-shrink-0">
+        <SelectionCard
+          node={node}
+          activeWeek={activeWeek}
+          allWeeks={allWeeks}
+          onSelectWeek={onSelectWeek}
+          onClose={onClose}
+          skuList={skuList}
+          selectedSku={selectedSku}
+          onSelectSku={onSelectSku}
+          selectedDC={selectedDC}
+          onSelectDC={onSelectDC}
+          dcSites={dcSites}
+          onSwitchNode={onSwitchNode}
+        />
+      </div>
 
-
-      {wk && (
-        <>
-          {/* Pipeline Status Card */}
-          <div className="bg-slate-800/40 rounded-xl border border-white/5 p-2.5 space-y-1.5 shadow-xl">
-             <div className="flex items-center gap-2">
-                <TrendingUp className="w-3.5 h-3.5 text-purple-400" />
-                <h4 className="text-[10px] font-black text-white/90 uppercase tracking-widest">Pipeline Status</h4>
-             </div>
-             <div className="space-y-1">
-               {[
-                 { label: 'Planned Prod', val: wk.plannedProd, color: 'text-amber-400' },
-                 { label: 'Confirm Prod', val: wk.confirmProd, color: 'text-slate-300' },
-               ].map((item, i) => (
-                 <div key={i} className="flex justify-between items-center group">
-                   <span className="text-[9px] text-slate-500 font-bold uppercase tracking-tighter group-hover:text-slate-400 transition-colors uppercase tracking-tight">{item.label}</span>
-                   <span className={clsx("font-mono text-[10px] font-black", item.color)}>
-                     {Math.round(item.val).toLocaleString()}
-                   </span>
-                 </div>
-               ))}
-             </div>
-          </div>
-
-          {/* Flow Summary Card */}
-          <div className="bg-slate-800/40 rounded-xl border border-white/5 overflow-hidden shadow-xl">
-
-             <div className="p-2.5 space-y-1.5">
-               {[
-                 { label: 'End Inventory',          val: wk.endInv,      color: 'text-white', bold: true },
-                 { label: 'Safety Stock',           val: wk.safetyStock, suffix: '(min)', color: 'text-slate-300' },
-                 { label: 'Max Stock',              val: wk.maxStock,    suffix: '(max)', color: 'text-slate-300' },
-                 { label: 'Demand',                 val: wk.demand,      color: 'text-slate-300' },
-                 { label: 'Supply',                 val: wk.supply,      color: 'text-slate-300' },
-                 { label: 'Shortage',               val: wk.shortage,    color: wk.shortage > 0 ? 'text-red-400' : 'text-slate-500' },
-                 { label: 'Excess',                 val: wk.excess,      color: wk.excess > 0 ? 'text-amber-400' : 'text-slate-500' },
-               ].map((item, i) => (
-                 <div key={i} className="flex justify-between items-center group">
-                   <div className="flex items-center gap-1.5">
-                     <span className="text-[9px] text-slate-500 font-bold uppercase tracking-tight">{item.label}</span>
-                     {item.suffix && <span className="text-[8px] text-slate-600 font-medium italic lowercase">{item.suffix}</span>}
+      <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 -mr-1 space-y-2">
+        {wk && (
+          <>
+            {/* Pipeline Status Card */}
+            <div className="bg-slate-800/40 rounded-xl border border-white/5 p-2.5 space-y-1.5 shadow-xl">
+               <div className="flex items-center gap-2">
+                  <TrendingUp className="w-3.5 h-3.5 text-purple-400" />
+                  <h4 className="text-[10px] font-black text-white/90 uppercase tracking-widest">Pipeline Status</h4>
+               </div>
+               <div className="space-y-1">
+                 {[
+                   { label: 'Planned Prod', val: wk.plannedProd, color: 'text-amber-400' },
+                   { label: 'Confirm Prod', val: wk.confirmProd, color: 'text-white' },
+                 ].map((item, i) => (
+                   <div key={i} className="flex justify-between items-center group">
+                     <span className="text-[9px] text-slate-300 font-bold uppercase tracking-tighter group-hover:text-white transition-colors uppercase tracking-tight">{item.label}</span>
+                     <span className={clsx("font-mono text-[10px] font-black", item.color)}>
+                       {Math.round(item.val).toLocaleString()}
+                     </span>
                    </div>
-                   <span className={clsx("font-mono text-[10px] font-black", item.color, item.bold && "underline decoration-slate-700 underline-offset-1")}>
-                     {item.val != null ? Math.round(item.val).toLocaleString() : '—'}
-                   </span>
-                 </div>
-               ))}
+                 ))}
+               </div>
+            </div>
 
-               <div className="h-px bg-slate-800/50 my-1" />
+            {/* Flow Summary Card */}
+            <div className="bg-slate-800/40 rounded-xl border border-white/5 overflow-hidden shadow-xl">
+              <div className="p-2.5 space-y-1.5">
+                {[
+                  { label: 'End Inventory', val: wk.endInv, color: 'text-white', bold: true },
+                  { label: 'Safety Stock', val: wk.safetyStock, suffix: '(min)', color: 'text-white' },
+                  { label: 'Max Stock', val: wk.maxStock, suffix: '(max)', color: 'text-white' },
+                  { label: 'Demand', val: wk.demand, color: 'text-white' },
+                  { label: 'Supply', val: wk.supply, color: 'text-white' },
+                  { label: 'Shortage', val: wk.shortage, color: wk.shortage > 0 ? 'text-red-400' : 'text-white/20' },
+                  { label: 'Excess', val: wk.excess, color: wk.excess > 0 ? 'text-amber-400' : 'text-white/20' },
+                ].map((item, i) => (
+                  <div key={i} className="flex justify-between items-center group">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] text-slate-300 font-bold uppercase tracking-tight">{item.label}</span>
+                      {item.suffix && <span className="text-[8px] text-slate-600 font-medium italic lowercase">{item.suffix}</span>}
+                    </div>
+                    <span className={clsx("font-mono text-[10px] font-black", item.color, item.bold && "underline decoration-slate-700 underline-offset-1")}>
+                      {item.val != null ? Math.round(item.val).toLocaleString() : '—'}
+                    </span>
+                  </div>
+                ))}
 
-               {[
-                 { label: 'ESTN%', suffix: '(shortage)', val: wk.avgEstnPct, color: wk.shortage > 0 ? 'text-red-400' : 'text-slate-500' },
-                 { label: 'MSTN%', suffix: '(excess)',   val: wk.avgMstnPct, color: wk.excess > 0 ? 'text-amber-400' : 'text-slate-500' },
-               ].map((item, i) => (
-                 <div key={i} className="flex justify-between items-center group">
-                   <div className="flex items-center gap-1.5">
-                     <span className="text-[9px] text-slate-500 font-bold uppercase tracking-tight">{item.label}</span>
-                     {item.suffix && <span className="text-[8px] text-slate-600 font-medium italic lowercase">{item.suffix}</span>}
-                   </div>
-                   <span className={clsx("font-mono text-[10px] font-black", item.color)}>
-                     {item.val != null ? `${Math.round(item.val)}%` : '—'}
-                   </span>
-                 </div>
-               ))}
-             </div>
-          </div>
-        </>
-      )}
+                <div className="h-px bg-slate-800/50 my-1" />
+
+                {[
+                  { label: 'MSTN%', val: wk.avgMstnPct, color: wk.shortage > 0 ? 'text-red-400' : 'text-white/20' },
+                  { label: 'ESTN%', val: wk.avgEstnPct, color: wk.excess > 0 ? 'text-amber-400' : 'text-white/20' },
+                ].map((item, i) => (
+                  <div key={i} className="flex justify-between items-center group">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[9px] text-slate-300 font-bold uppercase tracking-tight">{item.label}</span>
+                      {item.suffix && <span className="text-[8px] text-slate-600 font-medium italic lowercase">{item.suffix}</span>}
+                    </div>
+                    <span className={clsx("font-mono text-[10px] font-black", item.color)}>
+                      {item.val != null ? `${Math.round(item.val)}%` : '—'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -331,10 +450,11 @@ const GEO_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json"
 export default function NetworkMap({ data }) {
   const [selectedNode,    setSelectedNode]    = useState(null)
   const [activeWeekIndex, setActiveWeekIndex] = useState(null)
-  const [center,          setCenter]          = useState([0, 0])
+  const [center,          setCenter]          = useState([-96, 38])
   const [zoom,            setZoom]            = useState(1)
   const [selectedSku,     setSelectedSku]     = useState('all')
   const [selectedDC,      setSelectedDC]      = useState('all') 
+  const [hoveredNodeId,   setHoveredNodeId]   = useState(null)
 
   // 1. Dynamic Site Discovery
   const sites = useMemo(() => {
@@ -381,9 +501,9 @@ export default function NetworkMap({ data }) {
     return { [factory.id]: dcs }
   }, [sites])
 
-  const handleZoomIn  = () => setZoom(z => Math.min(8, z * 1.5))
+  const handleZoomIn  = () => setZoom(z => Math.min(10, z * 1.5))
   const handleZoomOut = () => setZoom(z => Math.max(1, z / 1.5))
-  const handleReset   = () => { setZoom(1); setCenter([0, 0]) }
+  const handleReset   = () => { setZoom(1); setCenter([-96, 38]) }
 
   const allWeeks = useMemo(() => {
     if (!data?.length) return []
@@ -409,7 +529,8 @@ export default function NetworkMap({ data }) {
     if (!selectedNode) return []
     if (selectedNode.type === 'Factory') {
       const connected = factoryDcMap[selectedNode.id] || []
-      return selectedDC === 'all' ? connected : [selectedDC]
+      if (selectedDC === 'all') return connected
+      return Array.isArray(selectedDC) ? selectedDC : [selectedDC]
     }
     return [selectedNode.id]
   }, [selectedNode, selectedDC, factoryDcMap])
@@ -603,10 +724,6 @@ export default function NetworkMap({ data }) {
               <ZoomableGroup
                 zoom={zoom}
                 center={center}
-                onMoveEnd={({ zoom, center }) => {
-                  setZoom(zoom)
-                  setCenter(center)
-                }}
               >
                 {/* Visual Glow Filters */}
                 <defs>
@@ -679,7 +796,11 @@ export default function NetworkMap({ data }) {
                       coordinates={[site.lng, site.lat]}
                       onClick={() => setSelectedNode(prev => prev?.id === site.id ? null : site)}
                     >
-                      <g className="cursor-pointer">
+                      <g 
+                        className="cursor-pointer"
+                        onMouseEnter={() => setHoveredNodeId(site.id)}
+                        onMouseLeave={() => setHoveredNodeId(null)}
+                      >
                         {/* Selected Pulsing Aura */}
                         {isSelected && (
                           <motion.circle
@@ -693,32 +814,32 @@ export default function NetworkMap({ data }) {
                         )}
 
                         {/* Outer Soft Glow */}
-                        <circle r={isSelected ? 8 : 6} fill={nodeColor} opacity={0.3} filter="url(#glow)" />
+                        <circle r={isSelected ? 10 : 8} fill={nodeColor} opacity={0.3} filter="url(#glow)" />
                         
                         {/* Main Interaction Circle */}
                         <motion.circle
-                          r={isSelected ? 5 : 4}
+                          r={isSelected ? 7 : 6}
                           fill={nodeColor}
                           stroke="#020617"
-                          strokeWidth="2"
+                          strokeWidth="2.5"
                           initial={{ scale: 0 }}
                           animate={{ scale: 1 }}
                           whileHover={{ scale: 1.4, transition: { duration: 0.2 } }}
                         />
 
                         {/* Label (Only when zooming in or selected) */}
-                        <g transform={`translate(0, ${isSelected ? 16 : 12})`}>
+                        <g transform={`translate(0, ${isSelected ? 20 : 16})`}>
                            <rect 
-                             x="-35" y="-8" width="70" height="15" rx="4" 
-                             fill="rgba(2, 6, 23, 0.9)" 
-                             className={clsx("transition-opacity", isSelected ? "opacity-100" : "opacity-0")}
+                             x="-40" y="-10" width="80" height="18" rx="6" 
+                             fill="rgba(2, 6, 23, 0.7)" 
+                             className="transition-opacity duration-200 opacity-100"
                            />
                            <text
                              textAnchor="middle"
-                             fontSize="10"
-                             fontWeight="900"
-                             className={clsx("transition-all uppercase tracking-tighter", isSelected ? "opacity-100" : "opacity-0")}
-                             fill={isSelected ? "#fff" : nodeColor}
+                             fontSize="11"
+                             fontWeight="600"
+                             className="transition-all duration-200 uppercase tracking-tighter opacity-100"
+                             fill={isSelected ? "#fff" : "#94a3b8"}
                            >
                              {site.city}
                            </text>
@@ -735,23 +856,8 @@ export default function NetworkMap({ data }) {
 
       {/* ── RIGHT: DETAIL PANE ── */}
       <div
-        className="w-[320px] flex-shrink-0 flex flex-col rounded-3xl overflow-hidden border border-slate-800 shadow-2xl relative bg-slate-900 shadow-black"
+        className="w-[320px] h-full flex-shrink-0 flex flex-col rounded-3xl overflow-hidden border border-slate-800 shadow-2xl relative bg-slate-900 shadow-black"
       >
-      {/* Status chip — top right corner */}
-      {siteWeekData.length > 0 && (() => {
-        const wk = siteWeekData.find(w => w.weekIndex === activeWeekIndex) || siteWeekData[0]
-        const m = wk ? STATUS_META[wk.status] : STATUS_META.healthy
-        return (
-          <div
-            className="absolute top-3 right-3 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest pointer-events-none"
-            style={{ background: m.light, color: m.color, border: `1px solid ${m.color}30` }}
-          >
-            <m.icon className="w-2.5 h-2.5" />
-            {m.label}
-          </div>
-        )
-      })()}
-
       {/* Content Area */}
       <AnimatePresence mode="wait">
         {selectedNode ? (
@@ -760,7 +866,7 @@ export default function NetworkMap({ data }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="flex-1 flex flex-col min-h-0"
+            className="flex-1 flex flex-col min-h-0 overflow-hidden"
           >
             <NodeDetailPane
               node={selectedNode}
@@ -775,6 +881,10 @@ export default function NetworkMap({ data }) {
               selectedDC={selectedDC}
               onSelectDC={setSelectedDC}
               dcSites={sites.filter(s => s.type === 'DC')}
+              onSwitchNode={(id) => {
+                const target = sites.find(s => s.id === id)
+                if (target) setSelectedNode(target)
+              }}
             />
           </motion.div>
         ) : (

@@ -968,20 +968,11 @@ def run_mass_projection(df=None):
         has_alert = any(r["priority"] != "None" for r in sku_rows)
         
         if has_alert:
-            if alerted_count < MAX_ALERTS_DEMO:
-                all_results.extend(sku_rows)
-                alerted_count += 1
-            else:
-                # Still process but mark as healthy for demo consistency
-                # (Optional: just skip entirely to be faster)
-                pass
-        else:
-            # Include healthy ones if they don't break the count? 
-            # User said "fix it to 5 alerts only and not all".
-            # This implies they only want to see 5 items that HAVE alerts.
-            # I'll just skip adding more alerted items but maybe include some healthy ones for context?
-            # Actually, to be strict, I'll only add the first 5 alerted ones and maybe some healthy ones.
             all_results.extend(sku_rows)
+            alerted_count += 1
+        else:
+            # Skip healthy sites to remove "Healthy Reporting" from the system
+            pass
 
     print(f"  Alert limiting: Included {alerted_count} combinations with alerts.")
 
